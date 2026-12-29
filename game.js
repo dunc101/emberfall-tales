@@ -336,7 +336,7 @@
   function handleEvents() {
     g.ev.forEach(function (e) {
       try { R3.event(e); } catch (x) { }
-      if (e.k === 'zone') { zoneIn(e.name); return; }
+      if (e.k === 'zone') { if (!shot || demoMode) zoneIn(e.name); return; }
       if (e.k === 'levelup') { if (e.s.isPlayer) { Snd.play('level'); Snd.duck(2.6); banners.push({ e: e.s, txt: 'LEVEL UP!', col: '#ffe060', big: 2, t: g.t, h: 3.9, life: 2.6 }); banners.push({ e: e.s, txt: 'Lv ' + e.x.lv, col: '#fff4b0', big: 1.5, t: g.t + 0.5, h: 3.1, life: 2.2 }); } return; }
       Snd.play(e.k);
       if (e.k === 'hit' || e.k === 'miss' || !e.name) return;
@@ -395,6 +395,7 @@
   }
   function frame(now) { try { frame2(now); } catch (err) { var el = $('err'); el.style.display = 'block'; el.textContent += (err.stack || err.message) + '\n'; document.title = 'ERROR ' + err.message; } }
   function frame2(now) {
+    if (demoMode) return;
     var dt = Math.min(0.1, (now - last) / 1000); last = now;
     if (!R3.ready) { R3.frame(dt, true, false); requestAnimationFrame(frame); return; }
     if (shot) { dt = 1 / 60; for (var i = 0; i < 600 && !frozen; i++) sim(dt, false); }
@@ -440,5 +441,30 @@
       if (shotN > 400) { frozen = true; document.title = 'SHOT TIMEOUT'; }
     }
   }
+  /* ---------- demo mode: a fixed script (town, shop, scroll, field fight, level up) for the README clip ---------- */
+  var demoMode = params.indexOf('demo') >= 0, demoT = 0, demoDone = {};
+  function npcById(id) { return g.npcs.filter(function (n) { return n.npcId === id; })[0]; }
+  function atT(t, name, fn) { if (demoT >= t && !demoDone[name]) { demoDone[name] = 1; fn(); } }
+  function demoScript() {
+    atT(0, 'setup', function () { var j = g.sv.jobs.BLM; g.sv.main = 'BLM'; g.sv.sub = 'WHM'; j.lv = 5; j.xp = ED.xpNeed(5) - 1; g.recalc(true); g.p.spd = 230; g.sv.embers = 260; g.setZone('town'); g.p.x = 700; g.p.y = 640; R3.setZone(); });
+    atT(0.4, 'walk1', function () { g.p.dest = { x: 482, y: 396 }; });
+    atT(2.8, 'talk', function () { openTalk(npcById('orlo')); });
+    atT(4.4, 'shop', function () { doChoice(talk.conv.choices[0]); });
+    atT(6.0, 'buy', function () { g.buy('scroll_stone', 110); Snd.play('learn'); renderShop(); });
+    atT(7.4, 'read', function () { closeShop(); toggleInv(true); invSel = 'scroll_stone'; invSig = ''; renderInv(); });
+    atT(8.6, 'learn', function () { g.useItem('scroll_stone'); invSig = ''; renderInv(); });
+    atT(9.6, 'walk2', function () { toggleInv(false); g.p.dest = { x: 690, y: 990 }; });
+    atT(13.5, 'field', function () { if (g.zoneId === 'town') { g.p.x = 690; g.p.y = 975; } });
+    atT(14.0, 'walk3', function () { g.p.dest = { x: 520, y: 330 }; });
+    atT(17.0, 'target', function () { var best = null, bd = 1e9; g.mons.forEach(function (m) { if (!m.dead && m.kind === 'hare') { var d = Math.hypot(m.x - g.p.x, m.y - g.p.y); if (d < bd) { bd = d; best = m; } } }); demoMon = best; if (best) g.setTarget(best); });
+    atT(17.4, 'stone1', function () { if (demoMon) { g.p.dest = null; g.useAbil(g.p, 'stone', demoMon); } });
+    atT(19.6, 'fire', function () { if (demoMon && !demoMon.dead) g.useAbil(g.p, 'fire', demoMon); });
+    atT(22.0, 'stone2', function () { if (demoMon && !demoMon.dead) { if (demoMon.hp > 25) demoMon.hp = 25; g.useAbil(g.p, 'stone', demoMon); } });
+  }
+  var demoMon = null;
+  /* the recorder calls this once per frame; it also keeps the UI in sync */
+  window.__demoReady = function () { return !!R3.ready; };
+  window.__demoStep = function (ms) { var dt = ms / 1000; demoT += dt; demoScript(); lastDt = dt; var dlg = inDialog(); sim(dt, true); hud(); updatePanels(); renderLog(); if (pendingTalk) pendingTalk = null; return +demoT.toFixed(2); };
+  window.__demoInfo = function () { return { t: demoT, zone: g.zoneId, lv: g.main().lv, embers: g.sv.embers, mons: g.mons.filter(function (m) { return !m.dead; }).length }; };
   requestAnimationFrame(function (n) { last = n; requestAnimationFrame(frame); });
 })();
