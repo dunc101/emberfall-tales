@@ -1,5 +1,7 @@
 # Emberfall Tales
 
+> **This repository is public.** Never commit credentials, tokens, keys, `.env` files, cookies or personal data. Run `node tools/scan-secrets.js` before every commit and push.
+
 A single-player browser RPG in a 16-bit pixel style, with a party-combat feel: engage, auto-attack, TP, weapon skills, skillchains, magic bursts, enmity and Trust allies. Everything (names, art, text) is original.
 
 ## Run
@@ -71,3 +73,6 @@ Herb Tonics, Hare Pelt Vest, Gnasher Fang Blade, Thornback Charm, Warden Plate, 
 
 ## Files
 `index.html`, `style.css`, `data.js` (jobs, monsters, items), `core.js` (engine, no DOM), `sprites.js` (sprite sheets, terrain, monsters), `render2d.js` (drawing and effects), `audio.js` (sound), `game.js` (input, panels, HUD), `assets/` (LPC layers), `tools/` (one-time asset gatherer), `CREDITS.md` (art licenses: CC-BY-SA 3.0 / GPL 3.0). `tracks.js` (the music), `test.js` (balance, spacing, enmity and summon checks: `node test.js`), `test-music.js` (music check), `MUSIC.md`, `tools/` (one-off patch and asset scripts, `strip.html` sprite contact sheet).
+
+## Security
+This repository is public. Do not commit credentials, API keys, tokens, `.env*`, `*.pem`/`*.key` files, cookies, logs or local paths that contain a user name. `.gitignore` blocks the common ones. `node tools/scan-secrets.js` scans tracked, staged and new files (exit code 1 means stop); run it before every commit and push. Keep `CREDITS.md`: the LPC art requires attribution.
