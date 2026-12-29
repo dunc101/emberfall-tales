@@ -16,8 +16,12 @@ Progress auto-saves (v1 and v2 saves are picked up automatically) to your browse
 | Space | Strongest weapon skill (needs 1000+ TP) |
 | 1-9 | Hotbar: weapon skills, then abilities/spells (also clickable) |
 | H | Herb Tonic (+80 HP) |
-| Esc | Disengage and stop walking |
+| Esc | Close the menu, or disengage and stop walking |
+| C | Open / close the Menu window (jobs, gear, sound, buttons) |
 | M | Mute / unmute sound |
+
+## Screen
+The game fills the whole browser window and resizes with it (2x pixel scale, 3x on very wide screens), so a bigger window shows more map. The map is 2250x1350. All panels are translucent windows over the play area: Target (top center), Battle Log (bottom left, use - and + for size), Skills (bottom center), Party with Trust buttons (bottom right), and Menu (C or the button, top right). Drag any window by its title bar. Positions and log size are saved. Clicks pass through to the world except on the windows themselves.
 
 ## Look and animation
 Characters are LPC pixel sprites with 4-direction walk cycles, a sword/mace/dagger slash on every auto-attack and weapon skill, a spellcast pose for spells and abilities, a hurt flash and a death fade. Each job and Trust has its own outfit: Warrior (plate and sword), White Mage (white robe, staff), Black Mage (purple robe, wizard hat), Thief (leather, hood, dagger). The camera follows you.

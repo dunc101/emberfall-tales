@@ -1,7 +1,7 @@
 /* Emberfall Tales - pixel art: LPC sheet compositing + hand-coded terrain, trees, monsters, glyphs. */
 (function () {
   var SP = window.SP = { ready: false, sheets: {}, mon: {}, tree: [], rock: [], FR: { walk: 9, slash: 6, spellcast: 7, hurt: 6 } };
-  var ED = Emberfall.ED;
+  var ED = Emberfall.ED, K = ED.K;
   function cv(w, h) { var c = document.createElement('canvas'); c.width = w; c.height = h; return c; }
   SP.cv = cv;
   function rect(g, x, y, w, h, c) { g.fillStyle = c; g.fillRect(Math.round(x), Math.round(y), w, h); }
@@ -92,6 +92,7 @@
   /* ---------- terrain: painted once into one big canvas ---------- */
   var PATH = [[110, 450], [260, 440], [420, 400], [560, 360], [700, 400], [780, 470], [900, 520], [1000, 470], [1100, 450], [1230, 450], [1330, 450]];
   var BRANCH = [[420, 400], [430, 270], [440, 190]], BRANCH2 = [[700, 400], [690, 560], [650, 700]], BRANCH3 = [[900, 520], [940, 300], [920, 240]];
+  [PATH, BRANCH, BRANCH2, BRANCH3].forEach(function (p) { p.forEach(function (q) { q[0] *= K; q[1] *= K; }); });
   SP.path = [PATH, BRANCH, BRANCH2, BRANCH3];
   function segd(px, py, a, b) { var dx = b[0] - a[0], dy = b[1] - a[1], t = Math.max(0, Math.min(1, ((px - a[0]) * dx + (py - a[1]) * dy) / (dx * dx + dy * dy))); return Math.hypot(px - a[0] - t * dx, py - a[1] - t * dy); }
   function pathDist(x, y) { var m = 999; SP.path.forEach(function (p) { for (var i = 0; i < p.length - 1; i++) m = Math.min(m, segd(x, y, p[i], p[i + 1]) - (p === PATH ? 2 : 0)); }); return m; }
@@ -100,25 +101,25 @@
     var W = ED.W, H = ED.H, c = cv(W, H), g = c.getContext('2d'), im = g.createImageData(W, H), d = im.data, P = ED.pond;
     var G = ['#3f8f3d', '#4aa046', '#347f36', '#56ac4e'].map(hex), DIRT = ['#c49a62', '#b58a54', '#d2aa72', '#9a7444'].map(hex), SC = ['#3b2b30', '#46343a', '#2f2227', '#523a3c'].map(hex);
     var WAT = ['#2a5aa0', '#3470b8', '#4a8ad0'].map(hex), SAND = ['#d8c890', '#c8b880'].map(hex), ROCK = ['#7a7a84', '#6a6a74', '#8e8e98', '#54545e'].map(hex);
-    var cave = function (x, y) { var dx = (x - 1330) / 175, dy = (y - 450) / 215; return dx * dx + dy * dy + (hash(x >> 4, y >> 4) % 100) / 700 < 1 && x > 1150; };
+    var cave = function (x, y) { var dx = (x - 1330 * K) / (175 * K), dy = (y - 450 * K) / (215 * K); return dx * dx + dy * dy + (hash(x >> 4, y >> 4) % 100) / 700 < 1 && x > 1150 * K; };
     for (var y = 0; y < H; y++) for (var x = 0; x < W; x++) {
-      var col, h = hash(x, y), h2 = hash(x >> 1, y >> 1), pd = pathDist(x, y), wx = (x - P.x) / P.rx, wy = (y - P.y) / P.ry, wd = wx * wx + wy * wy;
+      var col, h = hash(x, y), h2 = hash(x >> 1, y >> 1), pd = 999, wx = (x - P.x) / P.rx, wy = (y - P.y) / P.ry, wd = wx * wx + wy * wy;
       if (y < 34) { var s = ((y + (hash(x >> 3, 0) % 3)) / 5 | 0) % 2; col = y < 3 ? ROCK[2] : y > 29 ? ROCK[3] : (h2 % 9 === 0 ? ROCK[3] : ROCK[s]); if ((x + y * 3) % 23 === 0 && y > 5) col = ROCK[3]; }
       else if (wd < 1) { col = wd > 0.8 ? WAT[1] : WAT[0]; if (h % 31 === 0) col = WAT[2]; }
       else if (wd < 1.22) col = SAND[h2 % 3 === 0 ? 1 : 0];
       else if (cave(x, y)) { col = SC[h2 % 5 === 0 ? 3 : h2 % 3 === 0 ? 1 : (h % 7 === 0 ? 2 : 0)]; }
-      else if (pd < 13) { col = DIRT[h % 11 === 0 ? 3 : h2 % 5 === 0 ? 1 : h % 17 === 0 ? 2 : 0]; }
+      else if ((pd = pathDist(x, y)) < 13) { col = DIRT[h % 11 === 0 ? 3 : h2 % 5 === 0 ? 1 : h % 17 === 0 ? 2 : 0]; }
       else if (pd < 16 && h % 3 === 0) col = DIRT[1];
       else { col = G[h2 % 13 === 0 ? 3 : h2 % 7 === 0 ? 1 : h2 % 5 === 0 ? 2 : 0]; }
       var i = (y * W + x) * 4; d[i] = col[0]; d[i + 1] = col[1]; d[i + 2] = col[2]; d[i + 3] = 255;
     }
     g.putImageData(im, 0, 0);
     /* grass tufts, flowers, pebbles, lava cracks */
-    seed = 777; for (var n = 0; n < 2200; n++) { var tx = rnd() * W | 0, ty = 34 + rnd() * (H - 34) | 0, wx2 = (tx - P.x) / P.rx, wy2 = (ty - P.y) / P.ry; if (pathDist(tx, ty) < 18 || wx2 * wx2 + wy2 * wy2 < 1.3 || (tx > 1150 && Math.abs(ty - 450) < 230)) continue; rect(g, tx, ty, 1, 3, '#2a6a2e'); rect(g, tx + 2, ty + 1, 1, 2, '#2a6a2e'); rect(g, tx + 1, ty, 1, 2, '#6cc45a'); }
+    seed = 777; for (var n = 0; n < 5000; n++) { var tx = rnd() * W | 0, ty = 34 + rnd() * (H - 34) | 0, wx2 = (tx - P.x) / P.rx, wy2 = (ty - P.y) / P.ry; if (pathDist(tx, ty) < 18 || wx2 * wx2 + wy2 * wy2 < 1.3 || (tx > 1150 * K && Math.abs(ty - 450 * K) < 230 * K)) continue; rect(g, tx, ty, 1, 3, '#2a6a2e'); rect(g, tx + 2, ty + 1, 1, 2, '#2a6a2e'); rect(g, tx + 1, ty, 1, 2, '#6cc45a'); }
     var fc = ['#ffffff', '#ffe060', '#ff80b0', '#80b0ff'];
-    for (var m = 0; m < 260; m++) { var fx = rnd() * W | 0, fy = 40 + rnd() * (H - 40) | 0; if (pathDist(fx, fy) < 18 || (fx > 1150 && Math.abs(fy - 450) < 230)) continue; rect(g, fx, fy, 2, 2, fc[m % 4]); rect(g, fx, fy + 2, 1, 2, '#2a6a2e'); }
-    for (var q = 0; q < 140; q++) { var px2 = rnd() * W | 0, py2 = 40 + rnd() * (H - 40) | 0; if (pathDist(px2, py2) < 11) rect(g, px2, py2, 2, 1, '#8a8a8a'); }
-    for (var k = 0; k < 40; k++) { var lx = 1190 + rnd() * 280 | 0, ly = 260 + rnd() * 380 | 0, len = 6 + rnd() * 16 | 0, dir = rnd() < 0.5; for (var s2 = 0; s2 < len; s2++) { rect(g, lx + (dir ? s2 : 0), ly + (dir ? 0 : s2) + (s2 % 4 === 0 ? 1 : 0), 1, 1, s2 % 3 ? '#ff7a20' : '#ffc040'); } }
+    for (var m = 0; m < 600; m++) { var fx = rnd() * W | 0, fy = 40 + rnd() * (H - 40) | 0; if (pathDist(fx, fy) < 18 || (fx > 1150 * K && Math.abs(fy - 450 * K) < 230 * K)) continue; rect(g, fx, fy, 2, 2, fc[m % 4]); rect(g, fx, fy + 2, 1, 2, '#2a6a2e'); }
+    for (var q = 0; q < 320; q++) { var px2 = rnd() * W | 0, py2 = 40 + rnd() * (H - 40) | 0; if (pathDist(px2, py2) < 11) rect(g, px2, py2, 2, 1, '#8a8a8a'); }
+    for (var k = 0; k < 90; k++) { var lx = 1190 * K + rnd() * 280 * K | 0, ly = 260 * K + rnd() * 380 * K | 0, len = 6 + rnd() * 16 | 0, dir = rnd() < 0.5; for (var s2 = 0; s2 < len; s2++) { rect(g, lx + (dir ? s2 : 0), ly + (dir ? 0 : s2) + (s2 % 4 === 0 ? 1 : 0), 1, 1, s2 % 3 ? '#ff7a20' : '#ffc040'); } }
     SP.ground = c;
     /* water ripple overlay frames */
     SP.water = [0, 1].map(function (f) { var w = cv(P.rx * 2 + 2, P.ry * 2 + 2), wg = w.getContext('2d'); for (var yy = 4; yy < P.ry * 2; yy += 7) for (var xx = (f * 6 + yy * 3) % 22; xx < P.rx * 2; xx += 22) { var ex = (xx - P.rx) / P.rx, ey = (yy - P.ry) / P.ry; if (ex * ex + ey * ey < 0.7) rect(wg, xx, yy, 7, 1, '#9ac8f0'); } return w; });

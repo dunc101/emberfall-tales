@@ -10,12 +10,12 @@
     var s = 99; function r() { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; }
     var P = ED.pond, camp = ED.camp, SPOTS = [].concat(ED.spots.hare, ED.spots.gnasher, ED.spots.boss);
     function ok(x, y, pad) { if (SP.pathDist(x, y) < 24) return false; if (Math.hypot(x - camp.x, y - camp.y) < 120) return false; var a = (x - P.x) / (P.rx + 30), b = (y - P.y) / (P.ry + 22); if (a * a + b * b < 1) return false; for (var i = 0; i < SPOTS.length; i++) if (Math.hypot(x - SPOTS[i][0], y - SPOTS[i][1]) < 55) return false; return true; }
-    for (var i = 0; i < 260 && scen.length < 120; i++) {
-      var x = 20 + r() * (ED.W - 40), y = 50 + r() * (ED.H - 50), edge = x < 60 || x > ED.W - 60 || y > ED.H - 60, dead = x > 1170 && Math.abs(y - 450) < 215;
+    for (var i = 0; i < 1000 && scen.length < 320; i++) {
+      var x = 20 + r() * (ED.W - 40), y = 50 + r() * (ED.H - 50), edge = x < 60 || x > ED.W - 60 || y > ED.H - 60, dead = x > 1170 * ED.K && Math.abs(y - 450 * ED.K) < 215 * ED.K;
       if (!ok(x, y)) continue; if (!edge && !dead && r() < 0.45) continue; if (dead && r() < 0.6) continue;
       scen.push({ k: 'tree', i: dead ? 3 : (r() < 0.2 ? 2 : (r() < 0.5 ? 0 : 1)), x: x, y: y });
     }
-    for (var j = 0; j < 90 && scen.length < 175; j++) { var rx = 20 + r() * (ED.W - 40), ry = 50 + r() * (ED.H - 50); if (ok(rx, ry)) scen.push({ k: 'rock', i: r() < 0.5 ? 0 : 1, x: rx, y: ry }); }
+    for (var j = 0; j < 320 && scen.length < 560; j++) { var rx = 20 + r() * (ED.W - 40), ry = 50 + r() * (ED.H - 50); if (ok(rx, ry)) scen.push({ k: 'rock', i: r() < 0.5 ? 0 : 1, x: rx, y: ry }); }
   }
   function drawTent(x, y) {
     var c = SP.cv(70, 54), q = c.getContext('2d');
@@ -39,6 +39,7 @@
     SP.pathDist = SP.pathDist || function () { return 999; };
     SP.load(function () { buildScenery(); R3.ready = true; readyCb.forEach(function (f) { f(); }); });
   };
+  R3.resize = function (w, h, sc) { W = w; H = h; SC = sc; if (ctx) { ctx.imageSmoothingEnabled = false; clampCam(); } };
   R3.whenReady = function (f) { if (R3.ready) f(); else readyCb.push(f); };
   R3.snap = function () { cam.x = g.p.x - W / 2; cam.y = g.p.y - H / 2; clampCam(); };
   R3.rotate = R3.tilt = R3.zoom = function () { }; R3.yaw = function () { return 0; };
@@ -201,11 +202,11 @@
     /* y-sorted things */
     var list = [], vx0 = cx - 60, vx1 = cx + W + 60, vy0 = cy - 60, vy1 = cy + H + 90;
     scen.forEach(function (s) { if (s.x > vx0 && s.x < vx1 && s.y > vy0 && s.y < vy1) list.push({ y: s.y, s: s }); });
-    list.push({ y: 456, tent: 1 });
+    list.push({ y: ED.camp.y + 6, tent: 1 });
     all.forEach(function (e) { var o = ents[e.id]; if (e.dead && o.dead > 1.05) return; if (e.team === 'm' && Math.abs(e.x - cx - W / 2) > W && Math.abs(e.y - cy - H / 2) > H) return; list.push({ y: e.y, o: o }); });
     list.sort(function (a, b) { return a.y - b.y; });
     list.forEach(function (it) {
-      if (it.tent) { drawTent(ED.camp.x - 28 - cx, 456 - cy); fire(ED.camp.x + 38 - cx, 470 - cy, g.t); return; }
+      if (it.tent) { drawTent(ED.camp.x - 28 - cx, ED.camp.y + 6 - cy); fire(ED.camp.x + 38 - cx, ED.camp.y + 20 - cy, g.t); return; }
       if (it.s) { var s = it.s, img = s.k === 'tree' ? SP.tree[s.i] : SP.rock[s.i]; ctx.drawImage(img, Math.round(s.x - cx - img.width / 2), Math.round(s.y - cy - img.height + 3)); return; }
       var e = it.o.e, x = e.x - cx, y = e.y - cy; if (e.team === 'm') drawMon(it.o, x, y); else drawChar(it.o, x, y);
     });

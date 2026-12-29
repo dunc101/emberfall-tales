@@ -7,7 +7,9 @@
   var g = new Game(Game.load());
   window.__game = g;
   var keys = {}, last = performance.now(), rendered = 0, sig = '', hot = [], banners = [], frozen = false;
-  var params = location.search;
+  var params = location.search, SCL = 2;
+  function layout() { SCL = window.innerWidth >= 2400 ? 3 : 2; var w = window.innerWidth, h = window.innerHeight; cv.width = Math.ceil(w / SCL); cv.height = Math.ceil(h / SCL); cv.style.width = cv.width * SCL + 'px'; cv.style.height = cv.height * SCL + 'px'; ov.width = w; ov.height = h; VW = w; VH = h; R3.resize(cv.width, cv.height, SCL); }
+  layout();
   try { R3.init(cv, g); R3.snap(); } catch (err) { var el = $('err'); el.style.display = 'block'; el.textContent = '3D view failed to start: ' + err.message; }
 
   /* ---------- input ---------- */
@@ -16,9 +18,10 @@
     var k = e.key.toLowerCase(); keys[k] = true;
     if (k === 'tab') { e.preventDefault(); g.tab(); }
     else if (k === 'f') g.engage();
-    else if (k === 'escape') { g.p.engaged = false; g.p.dest = null; }
+    else if (k === 'escape') { if (menuOpen()) toggleMenu(false); else { g.p.engaged = false; g.p.dest = null; } }
+    else if (k === 'c') toggleMenu();
     else if (k === 'h') g.useTonic();
-    else if (k === 'm') { Snd.start(); mutebtn.textContent = Snd.toggleMute() ? 'Unmute (M)' : 'Mute (M)'; }
+    else if (k === 'm') { Snd.start(); $('mutebtn').textContent = Snd.toggleMute() ? 'Unmute (M)' : 'Mute (M)'; }
     else if (k === ' ') { e.preventDefault(); wsBest(); }
     else if (k >= '1' && k <= '9') { var h = hot[+k - 1]; if (h) h.fn(); }
     if (['arrowup', 'arrowdown', 'arrowleft', 'arrowright'].indexOf(k) >= 0) e.preventDefault();
@@ -28,9 +31,9 @@
   /* sound: audio may only start after a user gesture */
   ['mousedown', 'keydown'].forEach(function (ev) { window.addEventListener(ev, function () { Snd.start(); }, true); });
   document.addEventListener('click', function (e) { if (e.target.tagName === 'BUTTON') Snd.play('click'); });
-  vol.value = Math.round(Snd.vol() * 100); vol.oninput = function () { Snd.start(); Snd.setVol(this.value / 100); }; mutebtn.textContent = Snd.muted() ? 'Unmute (M)' : 'Mute (M)';
+  $('vol').value = Math.round(Snd.vol() * 100); $('vol').oninput = function () { Snd.start(); Snd.setVol(this.value / 100); }; $('mutebtn').textContent = Snd.muted() ? 'Unmute (M)' : 'Mute (M)';
   var md = null, stepT = 0, lastX = 0, lastY = 0;
-  function cpos(e) { var r = cv.getBoundingClientRect(); return { x: (e.clientX - r.left) * VW / r.width, y: (e.clientY - r.top) * VH / r.height }; }
+  function cpos(e) { var r = cv.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; }
   cv.addEventListener('contextmenu', function (e) { e.preventDefault(); });
   cv.addEventListener('mousedown', function (e) { md = { x: e.clientX, y: e.clientY, b: e.button, drag: false }; });
   window.addEventListener('mousemove', function (e) {
@@ -56,13 +59,36 @@
   $('resetbtn').onclick = function () { if (confirm('Erase your save and start over?')) { localStorage.removeItem('emberfall_save_v3'); localStorage.removeItem('emberfall_save_v2'); localStorage.removeItem('emberfall_save_v1'); g.persist = function () { }; location.reload(); } };
   window.addEventListener('beforeunload', function () { g.persist(); });
 
+  /* ---------- windows: drag, log size, menu ---------- */
+  var ui = {}; try { ui = JSON.parse(localStorage.getItem('emberfall_ui') || '{}'); } catch (e) { }
+  function saveUI() { try { localStorage.setItem('emberfall_ui', JSON.stringify(ui)); } catch (e) { } }
+  function free(w, x, y) { w.style.left = x + 'px'; w.style.top = y + 'px'; w.style.right = w.style.bottom = 'auto'; w.style.transform = 'none'; }
+  function clampWins() { [].forEach.call(document.querySelectorAll('.win'), function (w) { if (!(ui.pos && ui.pos[w.id])) return; var r = w.getBoundingClientRect(); free(w, Math.max(0, Math.min(window.innerWidth - 80, r.left)), Math.max(0, Math.min(window.innerHeight - 30, r.top))); }); }
+  [].forEach.call(document.querySelectorAll('.win'), function (w) {
+    if (ui.pos && ui.pos[w.id]) free(w, ui.pos[w.id][0], ui.pos[w.id][1]);
+    var t = w.querySelector('.wt'); if (!t) return;
+    t.addEventListener('mousedown', function (e) {
+      if (e.target.tagName === 'BUTTON') return; var r = w.getBoundingClientRect(), dx = e.clientX - r.left, dy = e.clientY - r.top; free(w, r.left, r.top);
+      function mv(ev) { free(w, Math.max(0, Math.min(window.innerWidth - 80, ev.clientX - dx)), Math.max(0, Math.min(window.innerHeight - 30, ev.clientY - dy))); }
+      function up() { window.removeEventListener('mousemove', mv); window.removeEventListener('mouseup', up); ui.pos = ui.pos || {}; ui.pos[w.id] = [parseInt(w.style.left, 10), parseInt(w.style.top, 10)]; saveUI(); }
+      window.addEventListener('mousemove', mv); window.addEventListener('mouseup', up); e.preventDefault();
+    });
+  });
+  var LOGH = [80, 150, 260, 400]; if (typeof ui.log !== 'number') ui.log = 1;
+  function logSize(d) { ui.log = Math.max(0, Math.min(LOGH.length - 1, ui.log + d)); $('log').style.height = LOGH[ui.log] + 'px'; $('log').scrollTop = $('log').scrollHeight; saveUI(); }
+  $('logsm').onclick = function () { logSize(-1); }; $('logbg').onclick = function () { logSize(1); }; logSize(0);
+  function menuOpen() { return $('w-menu').style.display !== 'none'; }
+  function toggleMenu(show) { $('w-menu').style.display = (show === undefined ? !menuOpen() : show) ? 'block' : 'none'; }
+  $('menubtn').onclick = function () { toggleMenu(); }; $('menuclose').onclick = function () { toggleMenu(false); };
+  window.addEventListener('resize', function () { layout(); clampWins(); });
+
   /* ---------- panels ---------- */
   var jobOpts = Object.keys(ED.jobs).map(function (j) { return '<option value="' + j + '">' + ED.jobs[j].n + '</option>'; }).join('');
   $('mainsel').innerHTML = jobOpts; $('subsel').innerHTML = jobOpts;
   $('mainsel').value = g.sv.main; $('subsel').value = g.sv.sub;
   $('jobbtn').onclick = function () { g.changeJob($('mainsel').value, $('subsel').value); };
   ED.trusts.forEach(function (t) {
-    var b = document.createElement('button'); b.textContent = t.n + ' (' + t.role + ')'; b.dataset.id = t.id; b.style.display = 'block'; b.style.margin = '3px 0'; b.style.width = '100%';
+    var b = document.createElement('button'); b.textContent = t.role; b.title = 'Summon / dismiss ' + t.n; b.dataset.id = t.id;
     b.onclick = function () { g.summon(t.id); }; $('trusts').appendChild(b);
   });
 
@@ -146,7 +172,7 @@
     });
     ox.globalAlpha = 1; ox.shadowBlur = 0;
     var msg = ''; if (g.burst) msg = 'MAGIC BURST WINDOW: cast Fire or Blizzard now! (' + Math.max(0, g.burst.until - g.t).toFixed(1) + 's)'; else if (g.chain && g.t - g.chain.t < 5) msg = 'Skillchain window (' + g.chain.prop + '): use a weapon skill now (' + Math.max(0, 5 - (g.t - g.chain.t)).toFixed(1) + 's)';
-    if (msg) { ox.fillStyle = 'rgba(0,0,0,.6)'; ox.fillRect(VW / 2 - 230, 8, 460, 24); ox.fillStyle = '#ffb060'; ox.font = 'bold 13px sans-serif'; ox.fillText(msg, VW / 2, 25); }
+    if (msg) { ox.fillStyle = 'rgba(0,0,0,.6)'; ox.fillRect(VW / 2 - 230, 84, 460, 24); ox.fillStyle = '#ffb060'; ox.font = 'bold 13px sans-serif'; ox.fillText(msg, VW / 2, 101); }
     ox.textAlign = 'left';
   }
 
@@ -181,7 +207,7 @@
     var p = g.p;
     if (shotN === 0) {
       var m = g.mons.filter(function (x) { return x.kind === 'gnasher'; })[0]; g.sv.main = 'BLM'; g.sv.sub = 'WHM'; g.sv.jobs.BLM.lv = 8; g.recalc(true);
-      m.hate = {}; m.hp = m.mhp; p.x = m.x - 110; p.y = m.y + 20; g.setTarget(m); R3.snap(); R3.rotate(2.2); R3.tilt(0.3); R3.zoom(-6); g.trusts = []; g.summon('tank'); g.trusts[0].x = m.x - 70; g.trusts[0].y = m.y - 30; shotN = 1;
+      m.hate = {}; m.hp = m.mhp; p.x = m.x - 110; p.y = m.y + 20; g.setTarget(m); R3.snap(); R3.rotate(2.2); R3.tilt(0.3); R3.zoom(-6); g.trusts = []; g.summon('tank'); g.summon('healer'); g.summon('mage'); g.trusts[0].x = m.x - 70; g.trusts[0].y = m.y - 30; if (params.indexOf('menu') >= 0) toggleMenu(true); shotN = 1;
       if (shot === 'slash') { g.sv.main = 'WAR'; g.recalc(true); g.trusts = []; p.x = m.x - 26; p.y = m.y; }
       if (shot === 'chain') { p.tp = 3000; g.chain = { t: g.t, prop: 'ember', dmg: 20, mon: m.id }; p.x = m.x - 25; p.y = m.y; }
     } else if (shotN === 1) {

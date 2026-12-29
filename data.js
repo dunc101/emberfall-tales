@@ -1,14 +1,19 @@
 /* Emberfall Tales - static data. All names original. */
 var ED = {};
-ED.W = 1500; ED.H = 900;
-ED.camp = { x: 110, y: 450, r: 70 };
+ED.K = 1.5; /* map scale: v3 was 1500x900 */
+ED.W = 1500 * ED.K; ED.H = 900 * ED.K;
+ED.camp = { x: 110 * ED.K, y: 450 * ED.K, r: 70 };
 ED.maxLv = 10;
-ED.pond = { x: 1000, y: 790, rx: 120, ry: 60 };
-ED.spots = {
-  hare: [[420, 200], [480, 520], [350, 700], [560, 330], [650, 760], [300, 300], [700, 180], [520, 650]],
-  gnasher: [[900, 250], [980, 600], [850, 780], [1050, 380], [780, 480]],
-  boss: [[1330, 450]]
-};
+ED.pond = { x: 1000 * ED.K, y: 790 * ED.K, rx: 120 * ED.K, ry: 60 * ED.K };
+ED.spots = (function () {
+  var raw = {
+    hare: [[420, 200], [480, 520], [350, 700], [560, 330], [650, 760], [300, 300], [700, 180], [520, 650], [200, 560], [240, 180], [600, 520], [330, 830], [480, 860], [760, 300], [820, 110], [150, 300]],
+    gnasher: [[900, 250], [980, 600], [850, 780], [1050, 380], [780, 480], [1100, 150], [1150, 700], [700, 860], [900, 420], [1080, 560]],
+    boss: [[1330, 450]]
+  }, out = {};
+  Object.keys(raw).forEach(function (k) { out[k] = raw[k].map(function (p) { return [Math.round(p[0] * ED.K), Math.round(p[1] * ED.K)]; }); });
+  return out;
+})();
 ED.jobs = {
   WAR: { n: 'Warrior', hp: [60, 22], mp: [0, 0], atk: [4, 1.7], def: [2, 0.9], wep: { n: 'Iron Axe', dmg: 8, delay: 3.2 }, ws: ['cleave', 'skull'], col: '#c0563a' },
   WHM: { n: 'White Mage', hp: [45, 14], mp: [30, 9], atk: [2, 0.9], def: [1, 0.6], wep: { n: 'Oak Staff', dmg: 5, delay: 3.6 }, ws: ['crack'], col: '#e8e8f0' },
