@@ -5,17 +5,32 @@
   var rnd = Math.random, TAU = Math.PI * 2;
   function pick(a) { return Array.isArray(a) ? a[(rnd() * a.length) | 0] : a; }
 
-  /* ---------- scenery ---------- */
-  function buildScenery() {
-    var s = 99; function r() { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; }
-    var P = ED.pond, camp = ED.camp, SPOTS = [].concat(ED.spots.hare, ED.spots.gnasher, ED.spots.boss);
-    function ok(x, y, pad) { if (SP.pathDist(x, y) < 24) return false; if (Math.hypot(x - camp.x, y - camp.y) < 120) return false; var a = (x - P.x) / (P.rx + 30), b = (y - P.y) / (P.ry + 22); if (a * a + b * b < 1) return false; for (var i = 0; i < SPOTS.length; i++) if (Math.hypot(x - SPOTS[i][0], y - SPOTS[i][1]) < 55) return false; return true; }
-    for (var i = 0; i < 1000 && scen.length < 320; i++) {
-      var x = 20 + r() * (ED.W - 40), y = 50 + r() * (ED.H - 50), edge = x < 60 || x > ED.W - 60 || y > ED.H - 60, dead = x > 1170 * ED.K && Math.abs(y - 450 * ED.K) < 215 * ED.K;
-      if (!ok(x, y)) continue; if (!edge && !dead && r() < 0.45) continue; if (dead && r() < 0.6) continue;
-      scen.push({ k: 'tree', i: dead ? 3 : (r() < 0.2 ? 2 : (r() < 0.5 ? 0 : 1)), x: x, y: y });
+  /* ---------- scenery (built once per zone) ---------- */
+  var zscen = {}, curZ = null, gfx = null, curId = null;
+  function buildScenery(Z) {
+    var sd = 99 + Z.W; function r() { sd = (sd * 1664525 + 1013904223) >>> 0; return sd / 4294967296; }
+    var list = [], P = Z.pond, area = Z.W * Z.H / 3.4e6, bio = Z.biome, SPOTS = [];
+    if (bio === 'town') {
+      [[560, 540], [840, 540], [560, 640], [840, 640], [620, 420], [780, 420], [700, 800], [700, 460], [330, 560], [1070, 560]].forEach(function (p) { list.push({ k: 'deco', d: 'lamp', x: p[0], y: p[1] }); });
+      [[360, 360, 'crate'], [380, 366, 'barrel'], [1070, 440, 'barrel'], [1090, 446, 'crate'], [330, 720, 'crate'], [310, 726, 'barrel'], [940, 460, 'sign'], [250, 500, 'sign'], [560, 700, 'crate'], [630, 925, 'banner'], [770, 925, 'banner'], [630, 70, 'banner'], [770, 70, 'banner']].forEach(function (p) { list.push({ k: 'deco', d: p[2], x: p[0], y: p[1] }); });
+      return list;
     }
-    for (var j = 0; j < 320 && scen.length < 560; j++) { var rx = 20 + r() * (ED.W - 40), ry = 50 + r() * (ED.H - 50); if (ok(rx, ry)) scen.push({ k: 'rock', i: r() < 0.5 ? 0 : 1, x: rx, y: ry }); }
+    (Z.mobs || []).forEach(function (m) { SPOTS = SPOTS.concat(m.spots || []); });
+    function ok(x, y) {
+      if (SP.pdist(Z, x, y) < 24) return false;
+      if (P) { var a = (x - P.x) / (P.rx + 30), b = (y - P.y) / (P.ry + 22); if (a * a + b * b < 1) return false; }
+      for (var q = 0; q < SPOTS.length; q++) if (Math.hypot(x - SPOTS[q][0], y - SPOTS[q][1]) < 55) return false;
+      for (var l = 0; l < (Z.lines || []).length; l++) { var L = Z.lines[l]; if (x > L.x - 70 && x < L.x + L.w + 70 && y > L.y - 70 && y < L.y + L.h + 70) return false; }
+      return true;
+    }
+    var dens = bio === 'forest' ? 1.7 : bio === 'scorch' ? 0.5 : 1, S0 = Z.scorch;
+    for (var n = 0; n < 1100 * area * dens && list.length < 340 * area * dens; n++) {
+      var x = 20 + r() * (Z.W - 40), y = 50 + r() * (Z.H - 50), edge = x < 60 || x > Z.W - 60 || y > Z.H - 60, dead = bio === 'scorch' || (S0 && Math.pow((x - S0.x) / S0.rx, 2) + Math.pow((y - S0.y) / S0.ry, 2) < 1);
+      if (!ok(x, y)) continue; if (bio !== 'forest' && !edge && !dead && r() < 0.45) continue; if (dead && r() < (bio === 'scorch' ? 0.75 : 0.6)) continue;
+      list.push({ k: 'tree', i: dead ? 3 : bio === 'forest' ? (r() < 0.15 ? 2 : r() < 0.6 ? 0 : 1) : (r() < 0.2 ? 2 : (r() < 0.5 ? 0 : 1)), x: x, y: y });
+    }
+    for (var q2 = 0; q2 < 320 * area * (bio === 'scorch' ? 2.5 : 1) && list.length < 600 * area * dens; q2++) { var rx = 20 + r() * (Z.W - 40), ry = 50 + r() * (Z.H - 50); if (ok(rx, ry)) list.push({ k: 'rock', i: r() < 0.5 ? 0 : 1, x: rx, y: ry }); }
+    return list;
   }
   function drawTent(x, y) {
     var c = SP.cv(70, 54), q = c.getContext('2d');
@@ -36,21 +51,23 @@
   R3.init = function (canvas, game) {
     g = game; ctx = canvas.getContext('2d'); W = canvas.width; H = canvas.height; ctx.imageSmoothingEnabled = false;
     tmp = SP.cv(200, 200); tctx = tmp.getContext('2d');
-    SP.pathDist = SP.pathDist || function () { return 999; };
-    SP.load(function () { buildScenery(); R3.ready = true; readyCb.forEach(function (f) { f(); }); });
+    SP.load(function () { R3.setZone(); R3.ready = true; readyCb.forEach(function (f) { f(); }); });
   };
   R3.resize = function (w, h, sc) { W = w; H = h; SC = sc; if (ctx) { ctx.imageSmoothingEnabled = false; clampCam(); } };
+  R3.setZone = function () { curZ = g.Z; curId = g.zoneId; gfx = SP.gfx(curZ); scen = zscen[curId] || (zscen[curId] = buildScenery(curZ)); parts.length = 0; rings.length = 0; blobs.length = 0; projs.length = 0; pend.length = 0; ents = {}; cam.x = g.p.x - W / 2; cam.y = g.p.y - H / 2; clampCam(); };
   R3.whenReady = function (f) { if (R3.ready) f(); else readyCb.push(f); };
   R3.snap = function () { cam.x = g.p.x - W / 2; cam.y = g.p.y - H / 2; clampCam(); };
   R3.rotate = R3.tilt = R3.zoom = function () { }; R3.yaw = function () { return 0; };
   R3.headH = function (e) { return e.team !== 'm' ? 56 : e.kind === 'hare' ? 28 : e.kind === 'gnasher' ? 36 : 78; };
   R3.mark = function (x, z) { marker = { x: x * S, y: z * S, t: 0 }; };
-  function clampCam() { cam.x = Math.max(0, Math.min(ED.W - W, cam.x)); cam.y = Math.max(0, Math.min(ED.H - H, cam.y)); }
+  function clampCam() { var Z = curZ || g.Z; cam.x = Math.max(0, Math.min(Z.W - W, cam.x)); cam.y = Math.max(0, Math.min(Z.H - H, cam.y)); }
   R3.project = function (x, h, z) { return { x: (x * S - cam.x) * SC, y: (z * S - cam.y - h * S * 0.95) * SC, vis: true }; };
   R3.pick = function (cx, cy) {
     var wx = cx / SC + cam.x, wy = cy / SC + cam.y, best = null, bd = 1e9;
     g.mons.forEach(function (m) { if (m.dead) return; var h = m.r * 2 + 12; if (Math.abs(wx - m.x) < m.r + 12 && wy > m.y - h && wy < m.y + 8) { var d = Math.hypot(wx - m.x, wy - (m.y - m.r)); if (d < bd) { bd = d; best = m; } } });
     if (best) return { mon: best };
+    var nb = null, nd = 1e9; g.npcs.forEach(function (n) { if (Math.abs(wx - n.x) < 16 && wy > n.y - 54 && wy < n.y + 8) { var d = Math.hypot(wx - n.x, wy - n.y + 24); if (d < nd) { nd = d; nb = n; } } });
+    if (nb) return { npc: nb };
     return { ground: { x: wx / S, z: wy / S } };
   };
 
@@ -177,7 +194,7 @@
   function disc(cx, cy, rx, ry, col) { ctx.fillStyle = col; rx = Math.max(1, rx); ry = Math.max(1, ry); for (var y = -Math.floor(ry); y <= ry; y++) { var w = Math.round(rx * Math.sqrt(Math.max(0, 1 - y * y / (ry * ry)))); ctx.fillRect(Math.round(cx - w), Math.round(cy + y), w * 2 + 1, 1); } }
 
   /* ---------- entities ---------- */
-  function key(e) { return e.isPlayer ? g.sv.main : e.team === 'm' ? e.kind : e.tid; }
+  function key(e) { return e.isPlayer ? g.sv.main : e.team === 'm' ? e.kind : e.team === 'n' ? e.spr : e.tid; }
   function dirOf(dx, dy) { return Math.abs(dy) > Math.abs(dx) ? (dy < 0 ? 0 : 2) : (dx < 0 ? 1 : 3); }
   function vis(e) { var o = ents[e.id]; if (!o) o = ents[e.id] = { e: e, dir: 2, hurt: 0, atk: 0, atkDur: 0.45, cast: 0, castDur: 0.45, rel: 0, face: null, lx: e.x, ly: e.y, ph: 0, mv: false, dead: 0, st: Math.random() * 3, born: (e.team === 'p' && !e.isPlayer && R3.ready) ? 0.6 : 0, mode: 'sheathed', mt: 0, lv: 0, lvTot: 1, pv: null, oflash: 0, ofc: null }; return o; }
   function stepEnt(o, dt) {
@@ -196,6 +213,7 @@
     else if (e.team === 'm') { var best = null, bh = 0; Object.keys(e.hate).forEach(function (id) { if (e.hate[id] > bh) { bh = e.hate[id]; best = id; } }); if (best) { g.party().forEach(function (m) { if (m.id == best) fx = [m.x, m.y]; }); } }
     else if (!e.isPlayer && e.tgtv) fx = [e.tgtv.x, e.tgtv.y];
     if (o.mv && !(fx && (e.engaged || o.atk > 0))) o.dir = dirOf(o.mdir[0], o.mdir[1]); else if (fx) o.dir = dirOf(fx[0] - e.x, fx[1] - e.y);
+    if (e.team === 'n') { if (o.mv) o.dir = dirOf(o.mdir[0], o.mdir[1]); else if (e.fdir != null) o.dir = e.fdir; }
     if (e.dead) o.dead += dt; else o.dead = 0;
   }
   function shadow(x, y, rx) { ctx.globalAlpha = 0.3; ctx.fillStyle = '#000'; for (var r = -3; r <= 3; r++) { var w = Math.round(rx * Math.sqrt(1 - r * r / 16)); ctx.fillRect(x - w, y + r, w * 2, 1); } ctx.globalAlpha = 1; }
@@ -245,9 +263,21 @@
   }
 
   /* ---------- frame ---------- */
+  var fimg = [];
+  function fountainImg(f) { return fimg[f] || (fimg[f] = SP.fountain(f)); }
+  /* glowing chevrons mark the way out of a zone */
+  function drawLines(Z, cx, cy) {
+    (Z.lines || []).forEach(function (L) {
+      var x = L.x - cx, y = L.y - cy, dirx = L.x < 60 ? -1 : (L.x + L.w > Z.W - 60 ? 1 : 0), diry = L.y < 60 ? -1 : (L.y + L.h > Z.H - 60 ? 1 : 0); if (x > W || y > H || x + L.w < 0 || y + L.h < 0) return;
+      ctx.globalAlpha = 0.16 + 0.1 * Math.sin(g.t * 4); ctx.fillStyle = '#ffd860'; ctx.fillRect(x, y, L.w, L.h);
+      for (var k = 0; k < 3; k++) { var ph = ((g.t * 1.5 + k / 3) % 1), px = x + L.w / 2 + dirx * (ph - 0.5) * 24, py = y + L.h / 2 + diry * (ph - 0.5) * 24; ctx.globalAlpha = Math.sin(ph * 3.14) * 0.9; ctx.fillStyle = '#fff0b0'; for (var q = 0; q < 6; q++) { if (diry) ctx.fillRect(Math.round(px - 7 + q), Math.round(py + diry * (q < 3 ? q : 6 - q) * -1), 2, 3); else ctx.fillRect(Math.round(px + dirx * -((q < 3 ? q : 6 - q))), Math.round(py - 7 + q * 2), 3, 2); } }
+      ctx.globalAlpha = 1;
+    });
+  }
   R3.frame = function (dt, frozen, skip) {
     if (!R3.ready) { ctx.fillStyle = '#14110f'; ctx.fillRect(0, 0, W, H); ctx.fillStyle = '#ff9a3c'; ctx.font = '12px monospace'; ctx.fillText('Loading Emberfall...', 150, 130); return; }
-    var p = g.p, all = [p].concat(g.trusts, g.mons), live = {};
+    if (g.zoneId !== curId) R3.setZone();
+    var Z = curZ, p = g.p, all = [p].concat(g.trusts, g.mons, g.npcs), live = {};
     all.forEach(function (e) { var o = vis(e); live[e.id] = 1; if (!frozen) stepEnt(o, dt); });
     Object.keys(ents).forEach(function (id) { if (!live[id]) delete ents[id]; });
     if (!frozen) {
@@ -261,22 +291,23 @@
     var sx = shake ? Math.round((rnd() - 0.5) * shake) : 0, sy = shake ? Math.round((rnd() - 0.5) * shake) : 0;
     ctx.save(); ctx.translate(sx, sy); ctx.imageSmoothingEnabled = false;
     var cx = Math.round(cam.x), cy = Math.round(cam.y); cam.x = cx; cam.y = cy;
-    ctx.drawImage(SP.ground, cx, cy, W, H, 0, 0, W, H);
-    var P0 = ED.pond; ctx.drawImage(SP.water[Math.floor(g.t * 1.6) % 2], Math.round(P0.x - P0.rx - cx), Math.round(P0.y - P0.ry - cy));
-    /* camp ring + ground marks */
-    dotRing(ED.camp.x, ED.camp.y, 0, ED.camp.r, 1, '#ffd890', 70, 0, true);
+    ctx.drawImage(gfx.ground, cx, cy, W, H, 0, 0, W, H);
+    if (Z.pond && gfx.water) { var P0 = Z.pond; ctx.drawImage(gfx.water[Math.floor(g.t * 1.6) % 2], Math.round(P0.x - P0.rx - cx), Math.round(P0.y - P0.ry - cy)); }
+    drawLines(Z, cx, cy);
     var t = p.tgt; if (t && !t.dead) { if (p.engaged) { dotRing(t.x, t.y, 0, t.r + 8 + Math.sin(g.t * 6), 0.55, '#ff3030', 30, g.t * 2, false); dotRing(t.x, t.y, 0, t.r + 14, 0.55, '#ff8a60', 24, -g.t * 1.5, true); } else dotRing(t.x, t.y, 0, t.r + 8 + Math.sin(g.t * 6), 0.55, '#ffffff', 28, g.t * 2, true); }
     if (marker) { var mr = 5 + Math.sin(marker.t * 8) * 2; dotRing(marker.x, marker.y, 0, mr, 0.55, '#ffffff', 12, 0, false); ctx.fillStyle = '#fff'; ctx.fillRect(Math.round(marker.x - cx - 1), Math.round(marker.y - cy - 1), 3, 3); }
     g.party().forEach(function (e) { if (e.cast) dotRing(e.x, e.y, 0, 15 + Math.sin(g.t * 10) * 2, 0.55, CAST_COL[e.cast.id] || '#fff', 24, g.t * 4, false); });
     /* y-sorted things */
     var list = [], vx0 = cx - 60, vx1 = cx + W + 60, vy0 = cy - 60, vy1 = cy + H + 90;
     scen.forEach(function (s) { if (s.x > vx0 && s.x < vx1 && s.y > vy0 && s.y < vy1) list.push({ y: s.y, s: s }); });
-    list.push({ y: ED.camp.y + 6, tent: 1 });
+    (Z.buildings || []).forEach(function (b) { if (b.x + b.w > vx0 && b.x < vx1 && b.y > vy0 && b.y - b.h < vy1) list.push({ y: b.y, b: b }); });
+    if (Z.fountain) { list.push({ y: Z.fountain.y + 24, fo: 1 }); if (!frozen && rnd() < 0.6) P({ x: Z.fountain.x + (rnd() - 0.5) * 6, y: Z.fountain.y, z: 52, vx: (rnd() - 0.5) * 36, vz: 30, gz: 130, life: 0.7, col: '#b0d8ff', s: 2 }); }
     all.forEach(function (e) { var o = ents[e.id]; if (e.dead && o.dead > 1.05) return; if (e.team === 'm' && Math.abs(e.x - cx - W / 2) > W && Math.abs(e.y - cy - H / 2) > H) return; list.push({ y: e.y, o: o }); });
     list.sort(function (a, b) { return a.y - b.y; });
     list.forEach(function (it) {
-      if (it.tent) { drawTent(ED.camp.x - 28 - cx, ED.camp.y + 6 - cy); fire(ED.camp.x + 38 - cx, ED.camp.y + 20 - cy, g.t); return; }
-      if (it.s) { var s = it.s, img = s.k === 'tree' ? SP.tree[s.i] : SP.rock[s.i]; ctx.drawImage(img, Math.round(s.x - cx - img.width / 2), Math.round(s.y - cy - img.height + 3)); return; }
+      if (it.b) { var bi = SP.building(it.b); ctx.drawImage(bi, Math.round(it.b.x - cx - 1), Math.round(it.b.y - cy - it.b.h - 1)); return; }
+      if (it.fo) { var fi = fountainImg(Math.floor(g.t * 2) % 2); ctx.drawImage(fi, Math.round(Z.fountain.x - cx - 48), Math.round(Z.fountain.y - cy - 62)); return; }
+      if (it.s) { var s = it.s, img = s.k === 'tree' ? SP.tree[s.i] : s.k === 'deco' ? SP.deco(s.d) : SP.rock[s.i]; ctx.drawImage(img, Math.round(s.x - cx - img.width / 2), Math.round(s.y - cy - img.height + 3)); return; }
       var e = it.o.e, x = e.x - cx, y = e.y - cy; if (e.team === 'm') drawMon(it.o, x, y); else drawChar(it.o, x, y);
     });
     if (p.engaged && t && !t.dead) { var ax = Math.round(t.x - cx), ay = Math.round(t.y - cy - R3.headH(t) - 14 + Math.sin(g.t * 6) * 3); for (var q = 0; q < 8; q++) { ctx.fillStyle = '#300808'; ctx.fillRect(ax - (8 - q) - 1, ay + q, (8 - q) * 2 + 3, 1); } for (var q2 = 0; q2 < 7; q2++) { ctx.fillStyle = q2 < 2 ? '#ff7050' : '#ff2020'; ctx.fillRect(ax - (7 - q2), ay + q2 + 1, (7 - q2) * 2 + 1, 1); } }

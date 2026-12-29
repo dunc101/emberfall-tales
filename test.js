@@ -2,7 +2,7 @@
 var C = require('./core.js'), ED = C.ED, assert = require('assert');
 function mkGame(main, sub, lv, party) {
   var g = new C.Game(null);
-  Object.keys(g.sv.jobs).forEach(function (j) { g.sv.jobs[j].lv = lv; }); g.learnAll(); g.unlockAll();
+  Object.keys(g.sv.jobs).forEach(function (j) { g.sv.jobs[j].lv = lv; }); g.learnAll(); g.unlockAll(); g.setZone('ashfield');
   g.sv.main = main; g.sv.sub = sub; g.recalc(true);
   if (party) party.forEach(function (id) { g.summon(id, true); });
   return g;
@@ -77,7 +77,7 @@ var P4 = ['tank', 'healer', 'mage', 'ranger'], solo = 0, wins3 = {};
 })();
 /* Embers drop; skills are bought; scrolls teach spells only to jobs that can use them */
 (function () {
-  var C2 = require('./core.js'), g = new C2.Game(null); g.log = function () { };
+  var C2 = require('./core.js'), g = new C2.Game(null); g.log = function () { }; g.setZone('ashfield');
   assert.deepStrictEqual(g.availAbils().sort(), ['provoke'], 'a new level 1 Warrior knows only the starter skill');
   assert.strictEqual(g.abilLv('berserk'), 0, 'Berserk is not known yet');
   var e0 = g.sv.embers, m = g.mons.filter(function (x) { return x.kind === 'hare'; })[0]; g.monDied(m); assert(g.sv.embers > e0, 'killing a monster drops Embers');

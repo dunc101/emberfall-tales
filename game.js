@@ -16,6 +16,8 @@
   window.addEventListener('keydown', function (e) {
     if (e.target.tagName === 'SELECT') return;
     var k = e.key.toLowerCase(); keys[k] = true;
+    if (inDialog()) { if (k === 'enter' || k === ' ' || k === 'e') { e.preventDefault(); if (talk) talkNext(); } else if (k === 'escape') { closeTalk(); closeShop(); } return; }
+    if (k === 't') { talkNearest(); return; }
     if (k === 'tab') { e.preventDefault(); g.tab(); }
     else if (k === 'f') g.engage();
     else if (k === 'escape') { if (menuOpen()) toggleMenu(false); else { g.p.engaged = false; g.p.dest = null; } }
@@ -46,8 +48,9 @@
   window.addEventListener('mouseup', function (e) {
     var m = md; md = null; if (!m || m.drag || m.b !== 0 || e.target !== cv) return;
     var c = cpos(e), h = R3.pick(c.x, c.y);
+    if (h.npc) { goTalk(h.npc); return; }
     if (h.mon) g.setTarget(h.mon);
-    else if (h.ground) { var x = Math.max(12, Math.min(ED.W - 12, h.ground.x * S)), y = Math.max(40, Math.min(ED.H - 12, h.ground.z * S)); g.p.dest = { x: x, y: y }; R3.mark(x / S, y / S); }
+    else if (h.ground) { var x = Math.max(12, Math.min(g.Z.W - 12, h.ground.x * S)), y = Math.max(40, Math.min(g.Z.H - 12, h.ground.z * S)); g.p.dest = { x: x, y: y }; R3.mark(x / S, y / S); }
   });
   cv.addEventListener('dblclick', function (e) {
     var c = cpos(e), h = R3.pick(c.x, c.y);
@@ -128,6 +131,48 @@
   $('skilllist').addEventListener('mousemove', function (e) { var t = e.target.closest ? e.target.closest('.sk') : null; if (!t) hideTip(); else showTip('sk:' + t.dataset.kind + t.dataset.id + skSig, function () { return skillTip(t.dataset.kind, t.dataset.id); }, e); });
   $('skilllist').addEventListener('mouseleave', hideTip);
 
+  /* ---------- town: dialog, shops, zone changes ---------- */
+  var talk = null, pendingTalk = null, shopId = null;
+  function inDialog() { return !!talk || !!shopId; }
+  function zoneIn(name) {
+    var f = $('fade'), z = $('zonename'); f.style.transition = 'none'; f.style.opacity = 1; closeTalk(); closeShop(); pendingTalk = null; hideTip();
+    setTimeout(function () { f.style.transition = 'opacity .7s'; f.style.opacity = 0; z.textContent = name; z.style.opacity = 1; setTimeout(function () { z.style.opacity = 0; }, 2400); }, 260);
+  }
+  function openTalk(n) { if (talk) return; var conv = g.talk(n); talk = { n: n, conv: conv, page: 0 }; closeShop(); g.p.dest = null; Snd.play('click'); renderTalk(); }
+  function renderTalk() {
+    var w = $('w-talk'); if (!talk) { w.style.display = 'none'; return; } var c = talk.conv, last = talk.page >= c.pages.length - 1;
+    $('talkname').textContent = c.name; $('talktext').textContent = c.pages[talk.page]; $('talkchoices').innerHTML = last ? c.choices.map(function (ch, i) { return '<button data-i="' + i + '">' + ch.t + '</button>'; }).join('') : '';
+    $('talkhint').style.display = last && c.choices.length ? 'none' : 'block'; w.style.display = 'block';
+  }
+  function talkNext() { if (!talk) return; var c = talk.conv; if (talk.page < c.pages.length - 1) { talk.page++; renderTalk(); Snd.play('click'); } else if (!c.choices.length) closeTalk(); }
+  function closeTalk() { talk = null; renderTalk(); }
+  $('w-talk').addEventListener('click', function (e) { var i = e.target.dataset && e.target.dataset.i; if (i != null && talk) { Snd.play('click'); doChoice(talk.conv.choices[+i]); } else if (talk && e.target.tagName !== 'BUTTON') talkNext(); });
+  function doChoice(ch) {
+    if (ch.run) { var nx = ch.run(); if (nx) { talk.conv = nx; talk.page = 0; renderTalk(); } else closeTalk(); return; }
+    if (ch.act === 'shop') { var id = ch.arg; closeTalk(); openShop(id); }
+    else if (ch.act === 'rest') { var ok = g.rest(); talk.conv = { name: talk.conv.name, pages: [ok ? 'Sleep well. You wake up rested, and your game is saved.' : 'Sorry, a bed costs Embers and you are short.'], choices: [] }; talk.page = 0; renderTalk(); }
+    else if (ch.act === 'chat') { var keep = talk.conv.choices; talk.conv = { name: talk.conv.name, pages: [g.chat(talk.n.npc)], choices: keep }; talk.page = 0; renderTalk(); }
+    else closeTalk();
+  }
+  function goTalk(n) { if (Math.hypot(g.p.x - n.x, g.p.y - n.y) < 64) { openTalk(n); return; } g.p.dest = { x: n.x, y: n.y + 34 }; R3.mark(n.x / S, (n.y + 34) / S); pendingTalk = n; }
+  function talkNearest() { var best = null, bd = 90; g.npcs.forEach(function (n) { var d = Math.hypot(g.p.x - n.x, g.p.y - n.y); if (d < bd) { bd = d; best = n; } }); if (best) openTalk(best); }
+  function itemTip(id) {
+    var it = ED.items[id]; if (it.learn) return skillTip(ED.abil[it.learn] ? 'abil' : 'ws', it.learn);
+    var lines = ['dmg', 'def', 'atk', 'hp', 'mp'].filter(function (k) { return it[k]; }).map(function (k) { return row({ dmg: 'Weapon damage', def: 'Defense', atk: 'Attack', hp: 'Max HP', mp: 'Max MP' }[k], '+' + it[k]); }).join('');
+    return '<div class="tt-h"><b>' + it.n + '</b><span>' + (it.slot ? it.slot : 'Item') + '</span></div><div class="tt-b">' + (it.d || (it.slot ? 'Equip it to raise your stats. A better piece replaces the old one.' : '')) + '</div>' + lines;
+  }
+  function openShop(id) { shopId = id; g.p.dest = null; renderShop(); $('w-shop').style.display = 'flex'; }
+  function closeShop() { shopId = null; $('w-shop').style.display = 'none'; hideTip(); }
+  function renderShop() {
+    if (!shopId) return; var sh = ED.shops[shopId], ids = Object.keys(sh.items).sort(function (a, b) { return sh.items[a] - sh.items[b]; }), out = '';
+    $('shopname').textContent = sh.n; $('shophead').innerHTML = 'Your Embers: ' + COIN + g.sv.embers;
+    ids.forEach(function (id) { var it = ED.items[id], pr = sh.items[id], why = g.cantBuy(id, pr); out += '<div class="shoprow" data-id="' + id + '"><span>' + it.n + (why && why !== 'Not enough Embers' ? ' <span class="why">' + why + '</span>' : '') + '</span><span class="sp">' + COIN + pr + '</span><button data-id="' + id + '" data-p="' + pr + '"' + (why ? ' disabled' : '') + '>' + (why === 'Already known' ? 'Known' : why === 'No better than yours' ? 'Owned' : 'Buy') + '</button></div>'; });
+    var sc = $('shoplist').scrollTop; $('shoplist').innerHTML = out; $('shoplist').scrollTop = sc;
+  }
+  $('shoplist').addEventListener('click', function (e) { var id = e.target.dataset && e.target.dataset.id; if (id && e.target.tagName === 'BUTTON') { if (g.buy(id, +e.target.dataset.p)) { Snd.play('learn'); } renderShop(); invSig = ''; skSig = ''; sig = ''; } });
+  $('shoplist').addEventListener('mousemove', function (e) { var r = e.target.closest ? e.target.closest('.shoprow') : null; if (!r) hideTip(); else showTip('shop:' + r.dataset.id, function () { return itemTip(r.dataset.id); }, e); });
+  $('shoplist').addEventListener('mouseleave', hideTip); $('shopclose').onclick = closeShop;
+
   /* ---------- panels ---------- */
   var jobOpts = Object.keys(ED.jobs).map(function (j) { return '<option value="' + j + '">' + ED.jobs[j].n + '</option>'; }).join('');
   $('mainsel').innerHTML = jobOpts; $('subsel').innerHTML = jobOpts;
@@ -170,7 +215,7 @@
   }
   $('invlist').addEventListener('click', function (e) { var id = e.target.dataset && e.target.dataset.id; if (id) { g.useItem(id); invSig = ''; skSig = ''; sig = ''; } });
   function updatePanels() {
-    buildHotbar(); $('wallet').innerHTML = COIN + g.sv.embers + ' Embers'; if (menuOpen()) { renderSkillList(); renderInv(); }
+    buildHotbar(); $('wallet').innerHTML = COIN + g.sv.embers + ' Embers'; if (shopId) $('shophead').innerHTML = 'Your Embers: ' + COIN + g.sv.embers; if (talk && Math.hypot(g.p.x - talk.n.x, g.p.y - talk.n.y) > 140) closeTalk(); if (shopId && Math.hypot(g.p.x - g.npcs.filter(function (n) { return n.npc.shop === shopId; })[0].x, g.p.y - g.npcs.filter(function (n) { return n.npc.shop === shopId; })[0].y) > 160) closeShop(); if (menuOpen()) { renderSkillList(); renderInv(); }
     var html = '';
     g.party().forEach(function (e) {
       var hp = smooth(e.id, 'hp', e.hp), mp = smooth(e.id, 'mp', e.mp), eng = e.isPlayer ? e.engaged : !!e.tgtv;
@@ -184,7 +229,7 @@
     $('engbtn').textContent = g.p.engaged ? 'Disengage (F)' : 'Engage (F)'; $('engbtn').classList.toggle('on', !!g.p.engaged);
     var tids = g.trusts.map(function (x) { return x.tid; });
     [].forEach.call($('trusts').children, function (b) { b.className = tids.indexOf(b.dataset.id) >= 0 ? 'on' : ''; });
-    var camp = g.inCamp(); $('campstate').textContent = camp ? '(at camp: you can change)' : '(walk to the camp ring to change)'; $('jobbtn').disabled = !camp;
+    var camp = g.inCamp(); $('campstate').textContent = camp ? '(in town: you can change)' : '(only inside the town)'; $('jobbtn').disabled = !camp;
     var j = g.sv.jobs; $('joblv').textContent = Object.keys(j).map(function (k) { return ED.jobs[k].n + ' ' + j[k].lv + (j[k].lv < ED.maxLv ? ' (' + j[k].xp + '/' + ED.xpNeed(j[k].lv) + ')' : ' MAX'); }).join(' | ');
     var gr = g.sv.gear; $('gear').textContent = 'Gear: ' + (['weapon', 'body', 'charm', 'ring'].map(function (s) { return gr[s] ? ED.items[gr[s]].n : '-'; }).join(', ')) + ' | Tonics: ' + g.sv.tonics + ' | Orrath defeated: ' + g.sv.bossKills;
     hot.forEach(function (h) { var c = h.st(); h.el.classList.toggle('off', !c.ready); h.el.classList.toggle('ready', !!c.ready); h.el.classList.toggle('nomp', !!c.short); h.el.classList.toggle('tpb', !!c.tp); h.bar.style.width = Math.round(c.f * 100) + '%'; h.num.textContent = c.short && c.ready ? 'no MP' : c.txt; });
@@ -202,7 +247,7 @@
     var fight = false, boss = false, p = g.p;
     g.mons.forEach(function (m) { if (!m.dead && Object.keys(m.hate).length) { fight = true; if (m.kind === 'boss') boss = true; } });
     if (p.engaged && p.tgt && !p.tgt.dead) { fight = true; if (p.tgt.kind === 'boss') boss = true; }
-    var w = fight ? (boss ? 'boss' : 'battle') : (g.inCamp() ? 'camp' : 'field');
+    var w = fight ? (boss ? 'boss' : 'battle') : (g.Z.music === 'camp' ? 'camp' : 'field');
     if (w !== mCand) { mCand = w; mT = 0; } else mT += dt;
     var leaving = (mCur === 'battle' || mCur === 'boss') && (w === 'field' || w === 'camp');
     if (mCand !== mCur && mT >= (leaving ? 1.4 : (w === 'battle' || w === 'boss') ? 0.1 : 0.8)) {
@@ -222,6 +267,7 @@
   function handleEvents() {
     g.ev.forEach(function (e) {
       try { R3.event(e); } catch (x) { }
+      if (e.k === 'zone') { zoneIn(e.name); return; }
       if (e.k === 'levelup') { if (e.s.isPlayer) { Snd.play('level'); Snd.duck(2.6); banners.push({ e: e.s, txt: 'LEVEL UP!', col: '#ffe060', big: 2, t: g.t, h: 3.9, life: 2.6 }); banners.push({ e: e.s, txt: 'Lv ' + e.x.lv, col: '#fff4b0', big: 1.5, t: g.t + 0.5, h: 3.1, life: 2.2 }); } return; }
       Snd.play(e.k);
       if (e.k === 'hit' || e.k === 'miss' || !e.name) return;
@@ -245,7 +291,11 @@
   }
   function hud() {
     ox.clearRect(0, 0, VW, VH);
-    g.mons.forEach(function (m) { if (!m.dead && Math.hypot(m.x - g.p.x, m.y - g.p.y) < 900) label(m); }); g.trusts.forEach(label); label(g.p);
+    g.mons.forEach(function (m) { if (!m.dead && Math.hypot(m.x - g.p.x, m.y - g.p.y) < 900) label(m); });
+    ox.textAlign = 'center'; ox.shadowColor = '#000'; ox.shadowBlur = 3; ox.font = '11px sans-serif';
+    g.npcs.forEach(function (n) { var d = Math.hypot(n.x - g.p.x, n.y - g.p.y); if (d > 280) return; var o = R3.project(n.x / S, 62 / S, n.y / S); ox.fillStyle = '#9fe8a0'; ox.fillText(n.name, o.x, o.y); if (g.questMarker) { var mk = g.questMarker(n); if (mk) { ox.font = 'bold 26px sans-serif'; ox.fillStyle = mk === '!' ? '#ffe040' : '#7fd0ff'; ox.strokeStyle = '#000'; ox.lineWidth = 4; var by = o.y - 16 - Math.abs(Math.sin(g.t * 4)) * 5; ox.strokeText(mk, o.x, by); ox.fillText(mk, o.x, by); ox.font = '11px sans-serif'; } } });
+    (g.Z.buildings || []).forEach(function (b) { var d = Math.hypot(b.x + b.w / 2 - g.p.x, b.y - g.p.y); if (d > 420) return; var o = R3.project((b.x + b.w / 2) / S, (b.h + 10) / S, b.y / S); ox.fillStyle = '#ffe8b0'; ox.fillText(b.name, o.x, o.y); });
+    ox.shadowBlur = 0; ox.textAlign = 'left'; g.trusts.forEach(label); label(g.p);
     ox.textAlign = 'center'; ox.shadowColor = '#000'; ox.shadowBlur = 4;
     g.fx.forEach(function (f) { var age = g.t - f.t, o = R3.project(f.x / S, 2.3 + age * 1.4, f.y / S); if (!o.vis) return; ox.globalAlpha = Math.max(0, 1 - age / 1.1); ox.fillStyle = f.col; ox.font = 'bold 18px sans-serif'; ox.fillText(f.txt, o.x, o.y); });
     banners = banners.filter(function (b) { return g.t - b.t < (b.life || 1.8); });
@@ -263,11 +313,12 @@
   var shot = (params.match(/shot=(\w+)/) || [])[1], at = params.indexOf('autotest') >= 0, atState = 0, shotN = 0;
   function sim(dt, render) {
     if (!frozen) {
-      var kx = (keys.d || keys.arrowright ? 1 : 0) - (keys.a || keys.arrowleft ? 1 : 0), ky = (keys.w || keys.arrowup ? 1 : 0) - (keys.s || keys.arrowdown ? 1 : 0), yw = R3.yaw();
+      var dlg = inDialog(); if (dlg) g.p.dest = null; if (pendingTalk) { if (Math.hypot(g.p.x - pendingTalk.x, g.p.y - pendingTalk.y) < 58) { var pn = pendingTalk; pendingTalk = null; g.p.dest = null; openTalk(pn); } else if (!g.p.dest) pendingTalk = null; }
+      var kx = dlg ? 0 : (keys.d || keys.arrowright ? 1 : 0) - (keys.a || keys.arrowleft ? 1 : 0), ky = dlg ? 0 : (keys.w || keys.arrowup ? 1 : 0) - (keys.s || keys.arrowdown ? 1 : 0), yw = R3.yaw();
       if (keys.q) R3.rotate(-1.8 * dt); if (keys.e) R3.rotate(1.8 * dt);
       g.step(dt, { dx: Math.cos(yw) * kx - Math.sin(yw) * ky, dy: -Math.sin(yw) * kx - Math.cos(yw) * ky });
       if (at) autotest();
-      if (shot === 'party' || shot === 'levelup' || shot === 'provoke' || shot === 'tip') shotScript2(); else if (shot) shotScript();
+      if (shot === 'party' || shot === 'levelup' || shot === 'provoke' || shot === 'tip' || shot === 'town' || shot === 'shop') shotScript2(); else if (shot) shotScript();
     }
     stepT -= dt; if (Math.hypot(g.p.x - lastX, g.p.y - lastY) > 0.5) { if (stepT <= 0) { Snd.play('step'); stepT = 0.38; } } lastX = g.p.x; lastY = g.p.y;
     handleEvents(); R3.frame(dt, frozen, !render);
@@ -284,14 +335,15 @@
     requestAnimationFrame(frame);
   }  /* ?autotest : scripted melee fight used by the headless check */
   function autotest() {
-    var p = g.p; if (atState === 0) { var m = g.mons.filter(function (x) { return x.kind === 'hare'; })[0]; p.x = m.x - 25; p.y = m.y; g.setTarget(m); g.engage(); atState = 1; }
+    var p = g.p; if (atState === 0) { if (g.zoneId !== 'ashfield') g.setZone('ashfield'); var m = g.mons.filter(function (x) { return x.kind === 'hare'; })[0]; p.x = m.x - 25; p.y = m.y; g.setTarget(m); g.engage(); atState = 1; }
     else if (atState === 1) { if (p.tp >= 1000) g.useWS(p, g.availWS()[0], p.tgt); if (p.tgt.dead) { atState = 2; document.title = 'AUTOTEST PASS logs=' + g.logN; } if (p.dead) document.title = 'AUTOTEST DEFEAT'; }
   }
   /* ?shot=party|levelup : party spread around a monster, or a level-up mid-effect */
   function shotScript2() {
     var p = g.p; shotN++;
+    if (shot === 'town' || shot === 'shop') { if (shotN === 1) { p.x = 700; p.y = 650; g.sv.embers = 640; if (shot === 'shop') { g.p.x = 480; g.p.y = 400; } R3.setZone(); } if (shotN === 6 && shot === 'shop') openShop('magic'); if (shotN === 40) { frozen = true; document.title = 'SHOT READY'; } return; }
     if (shotN === 1) {
-      var m = g.mons.filter(function (x) { return x.kind === 'gnasher'; })[0], j = g.sv.jobs.WAR; g.sv.main = 'WAR'; g.sv.sub = 'WHM'; j.lv = 5; j.xp = shot === 'levelup' ? ED.xpNeed(5) - 1 : 120; g.recalc(true);
+      if (g.zoneId !== 'ashfield') g.setZone('ashfield'); g.learnAll(); var m = g.mons.filter(function (x) { return x.kind === 'gnasher'; })[0], j = g.sv.jobs.WAR; g.sv.main = 'WAR'; g.sv.sub = 'WHM'; j.lv = 5; j.xp = shot === 'levelup' ? ED.xpNeed(5) - 1 : 120; g.recalc(true);
       m.hate = {}; m.hp = m.mhp; p.x = m.x - 70; p.y = m.y + 40; g.setTarget(m); R3.snap(); g.trusts = []; g.unlockAll(); g.summon('tank', true); g.summon('healer', true); g.summon('ranger', true);
       g.trusts.forEach(function (tr, i) { tr.x = p.x - 36 - i * 8; tr.y = p.y + 14; });
       if (shot === 'party') { g.engage(); p.dest = { x: m.x - 34, y: m.y + 12 }; } else if (shot === 'tip') { g.engage(); } else if (shot === 'provoke') { g.trusts = []; p.x = m.x - 120; p.y = m.y + 10; g.setTarget(m); g.engage(); p.engaged = false; g.useAbil(p, 'provoke', m); } else { g.monDied(m); }
@@ -303,7 +355,7 @@
   function shotScript() {
     var p = g.p;
     if (shotN === 0) {
-      var m = g.mons.filter(function (x) { return x.kind === 'gnasher'; })[0]; g.sv.main = 'BLM'; g.sv.sub = 'WHM'; g.sv.jobs.BLM.lv = 8; g.recalc(true);
+      if (g.zoneId !== 'ashfield') g.setZone('ashfield'); var m = g.mons.filter(function (x) { return x.kind === 'gnasher'; })[0]; g.sv.main = 'BLM'; g.sv.sub = 'WHM'; g.sv.jobs.BLM.lv = 8; g.recalc(true);
       m.hate = {}; m.hp = m.mhp; p.x = m.x - 110; p.y = m.y + 20; g.setTarget(m); R3.snap(); R3.rotate(2.2); R3.tilt(0.3); R3.zoom(-6); g.trusts = []; g.unlockAll(); g.summon('tank', true); g.summon('healer', true); g.summon('mage', true); g.trusts[0].x = m.x - 70; g.trusts[0].y = m.y - 30; if (params.indexOf('menu') >= 0) toggleMenu(true); shotN = 1;
       if (shot === 'slash') { g.sv.main = 'WAR'; g.recalc(true); g.trusts = []; p.x = m.x - 26; p.y = m.y; }
       if (shot === 'chain') { p.tp = 3000; g.chain = { t: g.t, prop: 'ember', dmg: 20, mon: m.id }; p.x = m.x - 25; p.y = m.y; }

@@ -22,7 +22,7 @@
 
   /* ---------- the town of Emberfall ---------- */
   function wallSolids(W, H, gx0, gx1) {
-    var t = 34, o = 40; return [{ x: o, y: o, w: gx0 - o, h: t }, { x: gx1, y: o, w: W - o - gx1, h: t }, { x: o, y: H - o - t, w: gx0 - o, h: t }, { x: gx1, y: H - o - t, w: W - o - gx1, h: t }, { x: o, y: o, w: t, h: H - 2 * o }, { x: W - o - t, y: o, w: t, h: H - 2 * o }];
+    var t = 34, o = 40; return [{ x: o, y: o, w: gx0 - o, h: t }, { x: gx1, y: o, w: W - o - gx1, h: t }, { x: o, y: H - o - t, w: gx0 - o, h: t }, { x: gx1, y: H - o - t, w: W - o - gx1, h: t }, { x: o, y: o, w: t, h: H - 2 * o }, { x: W - o - t, y: o, w: t, h: H - 2 * o }].map(function (r) { r.wall = 1; return r; });
   }
   var B = [
     { id: 'hall', kind: 'hall', name: "Elder's Hall", x: 590, y: 250, w: 220, h: 150 },

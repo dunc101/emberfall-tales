@@ -12,12 +12,12 @@
     var sv = this.sv;
     JOBLIST.forEach(function (j) { if (!sv.jobs[j]) sv.jobs[j] = { lv: 1, xp: 0 }; });
     sv.gear = sv.gear || {};
-    this.p = this.mk({ name: 'You', team: 'p', x: ED.camp.x + 40, y: ED.camp.y, r: 10, sr: 14, spd: 140, isPlayer: true, hm: 1 });
+    this.p = this.mk({ name: 'You', team: 'p', x: 0, y: 0, r: 10, sr: 14, spd: 140, isPlayer: true, hm: 1 });
     this.recalc(true);
     this.trusts = []; this.mons = []; this.summonQ = [];
     this.saveT = 0;
-    this.spawnAll();
-    this.log('Welcome to Emberfall. Stand in the camp ring to change jobs.', 'sys');
+    this.npcs = []; this.enterZone(this.sv.zone && ED.zones[this.sv.zone] ? this.sv.zone : ED.startZone);
+    this.log('Welcome to Emberfall. Talk to the townsfolk: skills must be bought.', 'sys');
   }
   var G = Game.prototype;
   /* save v4: Embers, known skills, inventory, quests, trust unlocks. Older saves keep everything they could use and get some Embers. */
@@ -70,13 +70,8 @@
   G.availWS = function () { var lv = this.main().lv, kn = this.sv.known; return ED.jobs[this.sv.main].ws.filter(function (k) { return lv >= ED.ws[k].lvl && kn[k]; }); };
 
   /* ---------- spawning ---------- */
-  G.spawnAll = function () {
-    var self = this, spots = ED.spots;
-    this.mons = [];
-    Object.keys(spots).forEach(function (k) { spots[k].forEach(function (s) { self.mons.push(self.newMon(k, s[0], s[1])); }); });
-  };
-  G.newMon = function (k, x, y) {
-    var d = ED.mons[k], lv = d.lv[0] + Math.floor(Math.random() * (d.lv[1] - d.lv[0] + 1));
+  G.newMon = function (k, x, y, lvr) {
+    var d = ED.mons[k], lr = lvr || d.lv, lv = lr[0] + Math.floor(Math.random() * (lr[1] - lr[0] + 1));
     var m = this.mk({ name: d.n, kind: k, team: 'm', x: x, y: y, hx: x, hy: y, r: d.r, spd: d.spd, lvl: lv, delay: d.delay, wdmg: 0, resp: 0, stolen: false });
     m.mhp = Math.round(lin(d.hp, lv)); m.hp = m.mhp; m.atk = lin(d.atk, lv); m.def = lin(d.def, lv); m.sw = rnd(1, d.delay);
     return m;
@@ -127,10 +122,10 @@
     var p = this.p; if (p.dead || this.sv.tonics < 1 || p.hp >= p.mhp) return;
     this.sv.tonics--; var h = Math.min(80, p.mhp - p.hp); p.hp += h; this.text(p, '+' + h, '#7f7'); this.log('You use a Herb Tonic and recover ' + h + ' HP.', 'heal');
   };
-  G.inCamp = function () { return dist(this.p, ED.camp) < ED.camp.r; };
+  G.inCamp = function () { return !!this.Z.safe; };
   G.inCombat = function () { return this.mons.some(function (m) { return !m.dead && Object.keys(m.hate).length > 0; }); };
   G.changeJob = function (main, sub) {
-    if (!this.inCamp()) { this.log('You can only change jobs at the home camp.', 'sys'); return false; }
+    if (!this.inCamp()) { this.log('You can only change jobs inside the town.', 'sys'); return false; }
     if (this.inCombat()) { this.log('Not while enemies are chasing you.', 'sys'); return false; }
     if (main === sub) { this.log('Main and sub job must differ.', 'sys'); return false; }
     this.sv.main = main; this.sv.sub = sub; this.p.engaged = false; this.p.cast = null; this.p.tp = 0; this.recalc(true);
@@ -163,7 +158,7 @@
   G.defeat = function () {
     this.log('You black out... and wake at the home camp.', 'bad');
     var self = this; this.mons.forEach(function (m) { if (!m.dead) self.resetMon(m); });
-    var p = this.p; p.dead = false; p.hp = p.mhp; p.mp = p.mmp; p.tp = 0; p.x = ED.camp.x + 30; p.y = ED.camp.y; p.tgt = null; p.engaged = false; p.buffs = {}; p.cds = {};
+    var p = this.p; p.dead = false; p.hp = p.mhp; p.mp = p.mmp; p.tp = 0; this.setZone('town'); p.tgt = null; p.engaged = false; p.buffs = {}; p.cds = {};
     this.trusts = []; this.summonQ = []; this.p.cast = null; this.chain = null; this.burst = null;
   };
   G.monDied = function (m) {
@@ -337,7 +332,7 @@
     /* player movement */
     if (input && (input.dx || input.dy) && !p.dead) {
       var l = Math.hypot(input.dx, input.dy); p.x += input.dx / l * p.spd * dt; p.y += input.dy / l * p.spd * dt; p.face = Math.atan2(input.dy, input.dx);
-      p.x = Math.max(12, Math.min(ED.W - 12, p.x)); p.y = Math.max(40, Math.min(ED.H - 12, p.y)); this.block(p);
+      p.x = Math.max(12, Math.min(this.Z.W - 12, p.x)); p.y = Math.max(40, Math.min(this.Z.H - 12, p.y)); this.block(p);
       if (p.cast) { p.cast = null; this.log('Casting interrupted by movement.', 'sys'); }
     }
     if (p.dest && !p.dead) {
@@ -364,7 +359,7 @@
     } else if (p.engaged) p.engaged = false;
     this.trusts.forEach(function (tr) { self.trustAI(tr, dt); });
     this.mons.forEach(function (m) { self.monAI(m, dt); });
-    this.separate();
+    this.separate(); this.zoneStep(dt);
     var dfa = Math.atan2(Math.sin(p.face - (this.fa || 0)), Math.cos(p.face - (this.fa || 0))); this.fa = (this.fa || 0) + dfa * Math.min(1, dt * 1.5);
     this.saveT += dt; if (this.saveT > 10) { this.saveT = 0; this.persist(); }
   };
@@ -375,22 +370,34 @@
     return best;
   };
   /* keep everyone out of the pond */
-  G.block = function (e) { var P = ED.pond, a = (e.x - P.x) / P.rx, b = (e.y - P.y) / P.ry, l = Math.hypot(a, b); if (l < 1.0) { if (l < 0.001) { a = 0; b = 1; l = 1; } e.x = P.x + a / l * P.rx * 1.01; e.y = P.y + b / l * P.ry * 1.01; } };
+  G.block = function (e) {
+    var Z = this.Z, P = Z.pond, rr = 8, i;
+    if (P) { var a = (e.x - P.x) / P.rx, b = (e.y - P.y) / P.ry, l = Math.hypot(a, b); if (l < 1.0) { if (l < 0.001) { a = 0; b = 1; l = 1; } e.x = P.x + a / l * P.rx * 1.01; e.y = P.y + b / l * P.ry * 1.01; } }
+    var S = Z.solids || [];
+    for (i = 0; i < S.length; i++) {
+      var s = S[i];
+      if (s.r !== undefined) { var dx = e.x - s.cx, dy = e.y - s.cy, d = Math.hypot(dx, dy), min = s.r + rr; if (d < min) { if (d < 0.01) { dx = 0; dy = 1; d = 1; } e.x = s.cx + dx / d * min; e.y = s.cy + dy / d * min; } continue; }
+      if (e.x > s.x - rr && e.x < s.x + s.w + rr && e.y > s.y - 4 && e.y < s.y + s.h + 4) {
+        var l1 = e.x - (s.x - rr), r1 = s.x + s.w + rr - e.x, t1 = e.y - (s.y - 4), b1 = s.y + s.h + 4 - e.y, m = Math.min(l1, r1, t1, b1);
+        if (m === l1) e.x = s.x - rr; else if (m === r1) e.x = s.x + s.w + rr; else if (m === t1) e.y = s.y - 4; else e.y = s.y + s.h + 4;
+      }
+    }
+  };
   G.moveTo = function (e, x, y, stop, dt) {
     var d = Math.hypot(x - e.x, y - e.y); if (d <= stop) return;
     var s = Math.min(e.spd * dt, d - stop + 0.01); e.x += (x - e.x) / d * s; e.y += (y - e.y) / d * s; this.block(e);
   };
   /* nobody stands inside anybody else: push overlapping bodies apart (the player gives way least) */
   G.separate = function () {
-    var p = this.p, list = this.party().concat(this.mons.filter(function (m) { return !m.dead && Math.abs(m.x - p.x) < 700 && Math.abs(m.y - p.y) < 500; }));
+    var self = this, p = this.p, list = this.party().concat(this.npcs, this.mons.filter(function (m) { return !m.dead && Math.abs(m.x - p.x) < 700 && Math.abs(m.y - p.y) < 500; }));
     for (var i = 0; i < list.length; i++) for (var j = i + 1; j < list.length; j++) {
       var a = list[i], b = list[j], min = ((a.sr || a.r) + (b.sr || b.r)) * 0.95, dx = a.x - b.x, dy = a.y - b.y;
       if (Math.abs(dx) >= min || Math.abs(dy) >= min) continue;
       var d = Math.hypot(dx, dy); if (d >= min) continue;
       if (d < 0.01) { var an = a.id * 2.399 + b.id; dx = Math.cos(an); dy = Math.sin(an); d = 1; }
-      var push = (min - d) * 0.5, ia = a.isPlayer || a.kind === 'boss' ? 0.3 : 1, ib = b.isPlayer || b.kind === 'boss' ? 0.3 : 1, ka = push * ia / (ia + ib), kb = push * ib / (ia + ib);
+      var push = (min - d) * 0.5, ia = a.isPlayer || a.kind === 'boss' ? 0.3 : a.team === 'n' ? 0.1 : 1, ib = b.isPlayer || b.kind === 'boss' ? 0.3 : b.team === 'n' ? 0.1 : 1, ka = push * ia / (ia + ib), kb = push * ib / (ia + ib);
       a.x += dx / d * ka; a.y += dy / d * ka; b.x -= dx / d * kb; b.y -= dy / d * kb;
-      [a, b].forEach(function (e) { e.x = Math.max(12, Math.min(ED.W - 12, e.x)); e.y = Math.max(40, Math.min(ED.H - 12, e.y)); });
+      [a, b].forEach(function (e) { e.x = Math.max(12, Math.min(self.Z.W - 12, e.x)); e.y = Math.max(40, Math.min(self.Z.H - 12, e.y)); });
     }
     for (var k = 0; k < list.length; k++) this.block(list[k]);
   };
@@ -465,7 +472,7 @@
     if (!tgt) {
       if (m.hp < m.mhp) m.hp = Math.min(m.mhp, m.hp + m.mhp * 0.05 * dt);
       var pl = this.p;
-      if (!pl.dead && dist(pl, m) < d.aggro && dist(pl, ED.camp) > ED.camp.r + 30) { this.addHate(m, pl, 1); this.log('The ' + m.name + ' notices you!', 'bad'); }
+      if (!pl.dead && dist(pl, m) < d.aggro) { this.addHate(m, pl, 1); this.log('The ' + m.name + ' notices you!', 'bad'); }
       else if (dist(m, { x: m.hx, y: m.hy }) > 4) this.moveTo(m, m.hx, m.hy, 2, dt);
       return;
     }
@@ -481,5 +488,5 @@
   Game.load = function () { try { var s = localStorage.getItem('emberfall_save_v4') || localStorage.getItem('emberfall_save_v3') || localStorage.getItem('emberfall_save_v2') || localStorage.getItem('emberfall_save_v1'); var o = s ? JSON.parse(s) : null; if (o && (!o.jobs || !ED.jobs[o.main] || !ED.jobs[o.sub])) return null; return o; } catch (e) { return null; } };
 
   var out = { Game: Game, ED: ED };
-  if (typeof module !== 'undefined') module.exports = out; else window.Emberfall = out;
+  if (typeof module !== 'undefined') { module.exports = out; require('./world.js'); require('./town.js'); } else window.Emberfall = out;
 })();

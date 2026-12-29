@@ -1,0 +1,98 @@
+  /* ---------- terrain: one big canvas per zone, painted once when you first enter it ---------- */
+  function segd(px, py, a, b) { var dx = b[0] - a[0], dy = b[1] - a[1], t = Math.max(0, Math.min(1, ((px - a[0]) * dx + (py - a[1]) * dy) / (dx * dx + dy * dy))); return Math.hypot(px - a[0] - t * dx, py - a[1] - t * dy); }
+  SP.pdist = function (Z, x, y) { var m = 999, P = Z.paths || []; for (var k = 0; k < P.length; k++) for (var i = 0; i < P[k].length - 1; i++) m = Math.min(m, segd(x, y, P[k][i], P[k][i + 1]) - (k === 0 ? 2 : 0)); return m; };
+  function hex(h) { return [parseInt(h.substr(1, 2), 16), parseInt(h.substr(3, 2), 16), parseInt(h.substr(5, 2), 16)]; }
+  var PAL = {
+    plains: { base: ['#3f8f3d', '#4aa046', '#347f36', '#56ac4e'], path: ['#c49a62', '#b58a54', '#d2aa72', '#9a7444'] },
+    forest: { base: ['#2a6532', '#357a3c', '#22562a', '#418a47'], path: ['#8a6a44', '#7a5a38', '#9a7a52', '#6a4a2c'] },
+    scorch: { base: ['#3b2b30', '#46343a', '#2f2227', '#523a3c'], path: ['#6a5a5a', '#5a4a4a', '#7a6a6a', '#4a3a3a'] },
+    town: { base: ['#3f8f3d', '#4aa046', '#347f36', '#56ac4e'], path: ['#c49a62', '#b58a54', '#d2aa72', '#9a7444'] }
+  };
+  var COBBLE = ['#8e8a84', '#7e7a74', '#9e9a94', '#6e6a64'].map(hex), MORTAR = hex('#5a564f'), PLAZA = ['#aaa69c', '#9a968c', '#bab6ac', '#8a867c'].map(hex);
+  SP.zoneGfx = {};
+  SP.gfx = function (Z) { return SP.zoneGfx[Z.id] || (SP.zoneGfx[Z.id] = terrain(Z)); };
+  function terrain(Z) {
+    var W = Z.W, H = Z.H, c = cv(W, H), g = c.getContext('2d'), im = g.createImageData(W, H), d = im.data, P = Z.pond, bio = Z.biome, pal = PAL[bio];
+    var G = pal.base.map(hex), DIRT = pal.path.map(hex), WAT = ['#2a5aa0', '#3470b8', '#4a8ad0'].map(hex), SAND = ['#d8c890', '#c8b880'].map(hex), ROCK = ['#7a7a84', '#6a6a74', '#8e8e98', '#54545e'].map(hex);
+    var SC = PAL.scorch.base.map(hex), S = Z.scorch, T = bio === 'town', F = Z.fountain || { x: -999, y: -999 };
+    var cave = function (x, y) { if (!S) return false; var dx = (x - S.x) / S.rx, dy = (y - S.y) / S.ry; return dx * dx + dy * dy + (hash(x >> 4, y >> 4) % 100) / 700 < 1; };
+    for (var y = 0; y < H; y++) for (var x = 0; x < W; x++) {
+      var col, h = hash(x, y), h2 = hash(x >> 1, y >> 1), pd = 999, wx = P ? (x - P.x) / P.rx : 9, wy = P ? (y - P.y) / P.ry : 9, wd = wx * wx + wy * wy;
+      if (y < 34 && !T) { var s = ((y + (hash(x >> 3, 0) % 3)) / 5 | 0) % 2; col = y < 3 ? ROCK[2] : y > 29 ? ROCK[3] : (h2 % 9 === 0 ? ROCK[3] : ROCK[s]); if ((x + y * 3) % 23 === 0 && y > 5) col = ROCK[3]; }
+      else if (wd < 1) { col = wd > 0.8 ? WAT[1] : WAT[0]; if (h % 31 === 0) col = WAT[2]; }
+      else if (wd < 1.22) col = SAND[h2 % 3 === 0 ? 1 : 0];
+      else if (bio === 'scorch' || cave(x, y)) { col = SC[h2 % 5 === 0 ? 3 : h2 % 3 === 0 ? 1 : (h % 7 === 0 ? 2 : 0)]; if (bio === 'scorch' && (pd = SP.pdist(Z, x, y)) < 12) col = DIRT[h % 9 === 0 ? 3 : h2 % 4 === 0 ? 1 : 0]; }
+      else if (T && x > 74 && x < W - 74 && y > 74 && y < H - 74) {
+        var fd = Math.hypot(x - F.x, y - F.y), row = (y / 12) | 0, mx = (x + (row % 2) * 8) % 16 === 0, my = y % 12 === 0;
+        if (fd < 150) { col = PLAZA[h2 % 7 === 0 ? 3 : h2 % 3 === 0 ? 1 : 0]; if ((fd > 120 && fd < 126) || fd < 46 && fd > 40) col = hex('#6a5a8a'); else if (mx || my) col = [120, 116, 108]; }
+        else { col = COBBLE[h2 % 9 === 0 ? 3 : h2 % 4 === 0 ? 1 : (h % 13 === 0 ? 2 : 0)]; if (mx || my) col = MORTAR; }
+      }
+      else if ((pd = SP.pdist(Z, x, y)) < 13) { col = DIRT[h % 11 === 0 ? 3 : h2 % 5 === 0 ? 1 : h % 17 === 0 ? 2 : 0]; }
+      else if (pd < 16 && h % 3 === 0) col = DIRT[1];
+      else { col = G[h2 % 13 === 0 ? 3 : h2 % 7 === 0 ? 1 : h2 % 5 === 0 ? 2 : 0]; }
+      var i = (y * W + x) * 4; d[i] = col[0]; d[i + 1] = col[1]; d[i + 2] = col[2]; d[i + 3] = 255;
+    }
+    g.putImageData(im, 0, 0);
+    seed = 777 + W; var area = W * H / 3.4e6, skip = function (tx, ty) { return (P && ((tx - P.x) / (P.rx * 1.2)) * ((tx - P.x) / (P.rx * 1.2)) + ((ty - P.y) / (P.ry * 1.2)) * ((ty - P.y) / (P.ry * 1.2)) < 1) || cave(tx, ty) || (T && tx > 60 && tx < W - 60 && ty > 60 && ty < H - 60) || SP.pdist(Z, tx, ty) < 18; };
+    if (bio !== 'scorch') {
+      var tuft = bio === 'forest' ? ['#1a4a22', '#4a9a52'] : ['#2a6a2e', '#6cc45a'];
+      for (var n = 0; n < 5000 * area; n++) { var tx = rnd() * W | 0, ty = 34 + rnd() * (H - 34) | 0; if (skip(tx, ty)) continue; rect(g, tx, ty, 1, 3, tuft[0]); rect(g, tx + 2, ty + 1, 1, 2, tuft[0]); rect(g, tx + 1, ty, 1, 2, tuft[1]); }
+      var fc = bio === 'forest' ? ['#e0c0ff', '#ffe060', '#c0e0ff', '#ffffff'] : ['#ffffff', '#ffe060', '#ff80b0', '#80b0ff'];
+      for (var m = 0; m < (bio === 'forest' ? 200 : 600) * area; m++) { var fx = rnd() * W | 0, fy = 40 + rnd() * (H - 40) | 0; if (skip(fx, fy)) continue; rect(g, fx, fy, 2, 2, fc[m % 4]); rect(g, fx, fy + 2, 1, 2, tuft[0]); }
+    }
+    for (var q = 0; q < 320 * area; q++) { var px2 = rnd() * W | 0, py2 = 40 + rnd() * (H - 40) | 0; if (!T && SP.pdist(Z, px2, py2) < 11) rect(g, px2, py2, 2, 1, bio === 'scorch' ? '#9a8a8a' : '#8a8a8a'); }
+    if (S || bio === 'scorch') for (var k = 0; k < 90 * (bio === 'scorch' ? 3 : 1) * area; k++) { var lx = bio === 'scorch' ? rnd() * W | 0 : S.x - S.rx * 0.9 + rnd() * S.rx * 1.8 | 0, ly = bio === 'scorch' ? 40 + rnd() * (H - 40) | 0 : S.y - S.ry * 0.9 + rnd() * S.ry * 1.8 | 0, len = 6 + rnd() * 16 | 0, dir = rnd() < 0.5; if (bio === 'scorch' && SP.pdist(Z, lx, ly) < 16) continue; for (var s2 = 0; s2 < len; s2++) rect(g, lx + (dir ? s2 : 0), ly + (dir ? 0 : s2) + (s2 % 4 === 0 ? 1 : 0), 1, 1, s2 % 3 ? '#ff7a20' : '#ffc040'); }
+    if (T) (Z.solids || []).forEach(function (r) { if (!r.wall) return; for (var yy = r.y; yy < r.y + r.h; yy += 8) for (var xx = r.x; xx < r.x + r.w; xx += 14) { var off = ((yy - r.y) / 8 | 0) % 2 ? 7 : 0, bx = xx - off, col2 = ['#8a8a94', '#7a7a84', '#9a9aa4'][hash(bx, yy) % 3]; rect(g, Math.max(r.x, bx), yy, Math.min(14, r.x + r.w - Math.max(r.x, bx)), Math.min(8, r.y + r.h - yy), col2); rect(g, Math.max(r.x, bx), yy + 7, 14, 1, '#4a4a54'); rect(g, bx, yy, 1, 8, '#4a4a54'); } rect(g, r.x, r.y, r.w, 3, '#b0b0ba'); rect(g, r.x, r.y + r.h - 3, r.w, 3, '#55555f'); });
+    var out = { ground: c, water: null };
+    if (P) out.water = [0, 1].map(function (f) { var w = cv(P.rx * 2 + 2, P.ry * 2 + 2), wg = w.getContext('2d'); for (var yy = 4; yy < P.ry * 2; yy += 7) for (var xx = (f * 6 + yy * 3) % 22; xx < P.rx * 2; xx += 22) { var ex = (xx - P.rx) / P.rx, ey = (yy - P.ry) / P.ry; if (ex * ex + ey * ey < 0.7) rect(wg, xx, yy, 7, 1, '#9ac8f0'); } return w; });
+    return out;
+  }
+
+  /* ---------- buildings (open-front shops: the keeper stands at the door) ---------- */
+  var ICON = {
+    star: ['0001000', '0011100', '1111111', '0111110', '0011100', '0110110', '0100010'], swords: ['1000001', '0100010', '0010100', '0001000', '0010100', '0100010', '1000001'],
+    anvil: ['0000000', '1111110', '0111111', '0011100', '0011100', '0111110', '1111111'], potion: ['0011100', '0001000', '0011100', '0111110', '0111110', '0111110', '0011100'],
+    cup: ['1111110', '1111101', '1111101', '0111110', '0011100', '0011100', '0111110'], sun: ['1001001', '0101010', '0011100', '1111111', '0011100', '0101010', '1001001'],
+    moon: ['0011100', '0111000', '1110000', '1110000', '1110000', '0111000', '0011100'], shield: ['1111111', '1111111', '1111111', '0111110', '0111110', '0011100', '0001000'],
+    tree: ['0001000', '0011100', '0111110', '0001000', '0001000', '0001000', '0001000'], crown: ['1010101', '1111111', '1111111', '0111110', '0000000', '0000000', '0000000']
+  };
+  var BST = {
+    hall: { wall: '#d8c8a8', roof: '#8a2a2a', trim: '#e8d890', icon: 'crown', ic: '#ffd860' }, inn: { wall: '#c8a878', roof: '#a83a2a', trim: '#7a5030', icon: 'cup', ic: '#ffe0a0' },
+    magic: { wall: '#b8a8d8', roof: '#5a3a9a', trim: '#e0c0ff', icon: 'star', ic: '#ffe880' }, guild: { wall: '#a8b8d0', roof: '#2a5a9a', trim: '#e0e8ff', icon: 'swords', ic: '#ffffff' },
+    forge: { wall: '#8a8a92', roof: '#4a4a52', trim: '#ff8a30', icon: 'anvil', ic: '#ffb050' }, goods: { wall: '#d8b888', roof: '#c88a2a', trim: '#f0e0b0', icon: 'potion', ic: '#80e0a0' },
+    temple: { wall: '#ece6d4', roof: '#d8d0b0', trim: '#ffe890', icon: 'sun', ic: '#ffd040' }, barracks: { wall: '#8a929c', roof: '#4a5a6a', trim: '#c0c8d0', icon: 'shield', ic: '#80a0d0' },
+    lodge: { wall: '#8a6040', roof: '#4a7a3a', trim: '#c0a070', icon: 'tree', ic: '#a0e090' }, tower: { wall: '#7a7a98', roof: '#4a3a8a', trim: '#c0b0ff', icon: 'moon', ic: '#e0d0ff' }
+  };
+  function icon(g, name, x, y, s, col) { var m = ICON[name]; g.fillStyle = col; for (var r = 0; r < m.length; r++) for (var c = 0; c < m[r].length; c++) if (m[r][c] === '1') g.fillRect(x + c * s, y + r * s, s, s); }
+  SP.bcache = {};
+  SP.building = function (b) {
+    if (SP.bcache[b.id]) return SP.bcache[b.id];
+    var st = BST[b.kind], w = b.w, h = b.h, c = cv(w, h), g = c.getContext('2d'), tower = b.kind === 'tower', roofH = tower ? Math.round(h * 0.34) : Math.round(h * 0.42), wallY = roofH - 2, ww = tower ? w - 24 : w, wx = tower ? 12 : 0;
+    var shade = function (col, a) { var v = hex(col); return 'rgb(' + Math.max(0, Math.min(255, v[0] + a)) + ',' + Math.max(0, Math.min(255, v[1] + a)) + ',' + Math.max(0, Math.min(255, v[2] + a)) + ')'; };
+    rect(g, wx, wallY, ww, h - wallY, st.wall);
+    for (var yy = wallY; yy < h; yy += 6) { rect(g, wx, yy, ww, 1, shade(st.wall, -26)); for (var xx = wx + ((yy / 6 | 0) % 2 ? 6 : 0); xx < wx + ww; xx += 12) rect(g, xx, yy, 1, 6, shade(st.wall, -16)); }
+    rect(g, wx, wallY, 3, h - wallY, shade(st.wall, 22)); rect(g, wx + ww - 3, wallY, 3, h - wallY, shade(st.wall, -34)); rect(g, wx, h - 5, ww, 5, shade(st.wall, -40));
+    if (tower) { for (var i = 0; i < roofH + 8; i++) { var half = Math.round((w / 2 + 6) * (i + 1) / (roofH + 8)); rect(g, w / 2 - half, i, half * 2, 1, i % 5 === 0 ? shade(st.roof, 30) : st.roof); } rect(g, w / 2 - 1, -3 < 0 ? 0 : 0, 2, 3, '#e0d0ff'); }
+    else for (var j = 0; j < roofH; j++) { var inset = Math.round((roofH - j) * 0.55), shingle = (j % 5 === 0), col = shingle ? shade(st.roof, -30) : (j < 3 ? shade(st.roof, 30) : st.roof); rect(g, inset, j, w - inset * 2, 1, col); if (!shingle) for (var sx = inset + (j % 10 < 5 ? 0 : 5); sx < w - inset; sx += 10) rect(g, sx, j, 1, 1, shade(st.roof, -22)); }
+    rect(g, 0, roofH - 3, w, 3, shade(st.roof, -44));
+    if (b.kind === 'inn' || b.kind === 'forge' || b.kind === 'hall') rect(g, Math.round(w * 0.78), 0, 12, roofH - 6, '#5a5a64');
+    var dx0 = Math.round(w / 2) - 10, dh = 26; rect(g, dx0 - 2, h - dh - 2, 24, dh + 2, shade(st.trim, -20)); rect(g, dx0, h - dh, 20, dh, '#3a2418'); rect(g, dx0 + 2, h - dh + 2, 16, dh - 2, '#5a3a22'); rect(g, dx0 + 10, h - dh + 2, 1, dh - 2, '#2a1810'); rect(g, dx0 + 14, h - 13, 2, 2, '#e0c060');
+    var wn = tower ? 3 : 2; for (var k = 0; k < wn; k++) { var wxp = tower ? wx + ww / 2 - 6 : (k ? w - 46 : 26), wyp = tower ? wallY + 14 + k * 38 : wallY + 12; if (tower && k === 2) continue; rect(g, wxp - 2, wyp - 2, 16, 18, st.trim); rect(g, wxp, wyp, 12, 14, '#ffe090'); rect(g, wxp + 5, wyp, 2, 14, st.trim); rect(g, wxp, wyp + 6, 12, 2, st.trim); rect(g, wxp, wyp, 12, 3, '#ffcf60'); }
+    var sy = h - dh - 22; if (!tower) { rect(g, dx0 + 2, sy - 3, 16, 2, '#4a3020'); rect(g, dx0 + 1, sy - 1, 18, 17, '#3a2418'); rect(g, dx0 + 2, sy, 16, 15, st.roof); icon(g, st.icon, dx0 + 5, sy + 4, 1, st.ic); icon(g, st.icon, dx0 + 5, sy + 4, 1, st.ic); }
+    SP.bcache[b.id] = outline(c, '#1a0f14'); return SP.bcache[b.id];
+  };
+  SP.deco = function (kind) {
+    if (SP.bcache['d' + kind]) return SP.bcache['d' + kind];
+    var c = cv(24, 40), g = c.getContext('2d');
+    if (kind === 'lamp') { rect(g, 10, 14, 4, 24, '#3a3a44'); rect(g, 7, 36, 10, 3, '#2a2a34'); rect(g, 6, 4, 12, 12, '#2a2a34'); rect(g, 8, 6, 8, 8, '#ffe090'); rect(g, 10, 8, 4, 4, '#ffffff'); rect(g, 5, 2, 14, 3, '#2a2a34'); }
+    else if (kind === 'crate') { rect(g, 2, 14, 20, 20, '#8a6034'); rect(g, 2, 14, 20, 3, '#a87a44'); rect(g, 2, 14, 3, 20, '#6a4624'); rect(g, 19, 14, 3, 20, '#6a4624'); rect(g, 2, 33, 20, 3, '#4a3018'); rect(g, 6, 22, 12, 2, '#6a4624'); }
+    else if (kind === 'barrel') { disc(g, 12, 26, 8, 10, '#8a5a30'); rect(g, 4, 22, 16, 2, '#4a3018'); rect(g, 4, 30, 16, 2, '#4a3018'); disc(g, 12, 17, 7, 3, '#a87a44'); }
+    else if (kind === 'sign') { rect(g, 11, 12, 3, 26, '#6a4624'); rect(g, 3, 6, 18, 12, '#a87a44'); rect(g, 3, 6, 18, 2, '#c89a60'); rect(g, 6, 10, 12, 1, '#4a3018'); rect(g, 6, 13, 9, 1, '#4a3018'); }
+    else if (kind === 'banner') { rect(g, 11, 2, 2, 36, '#3a3a44'); rect(g, 3, 4, 8, 22, '#a83a2a'); rect(g, 3, 24, 8, 4, '#a83a2a'); rect(g, 5, 10, 4, 4, '#ffd860'); }
+    SP.bcache['d' + kind] = outline(c, '#1a0f14'); return SP.bcache['d' + kind];
+  };
+  SP.fountain = function (f) {
+    var c = cv(96, 80), g = c.getContext('2d'); disc(g, 48, 52, 42, 24, '#6a6a74'); disc(g, 48, 50, 38, 21, '#8a8a94'); disc(g, 48, 50, 33, 17, f ? '#5a9ae0' : '#4a8ad0');
+    for (var i = 0; i < 9; i++) rect(g, 22 + ((i * 17 + f * 9) % 54), 44 + ((i * 7) % 12), 6, 1, '#b0d8ff'); rect(g, 44, 18, 8, 32, '#9a9aa4'); rect(g, 44, 18, 3, 32, '#b4b4be'); disc(g, 48, 20, 12, 5, '#8a8a94'); disc(g, 48, 19, 9, 3, '#5a9ae0'); disc(g, 48, 12, 4, 3, '#b0d8ff');
+    return outline(c, '#1a0f14');
+  };

@@ -33,6 +33,9 @@ var chars = {
   tank: { atk: 'slash', draw: BLADE, snd: 'blade', shield: 1, layers: base('male').concat([[15, 'feet/boots/basic/male/{A}.png'], [20, 'legs/armour/plate/male/{A}.png'], [30, 'torso/armour/plate/male/{A}.png'], [50, 'hat/helmet/barbuta/male/{A}.png']]), weapon: big('mace', 'blunt/mace') },
   healer: { atk: 'spellcast', draw: STAFF, snd: 'staff', glow: '#fff0b0', layers: base('female').concat([[15, 'feet/boots/basic/thin/{A}.png'], [30, 'torso/clothes/robe/female/{A}/light_gray.png'], [40, 'hair/plain/adult/{A}.png']]), weapon: staff },
   mage: { atk: 'spellcast', draw: STAFF, snd: 'staff', glow: '#c8a0ff', layers: base('male').concat([[15, 'feet/boots/basic/male/{A}.png'], [30, 'torso/clothes/robe/female/{A}/blue.png'], [50, 'hat/magic/wizard/base/adult/{A}/blue.png']]), weapon: staff },
+  /* townsfolk: no weapons, stand and walk only */
+  elder: { atk: null, anims: ['walk'], layers: base('male').concat([[15, 'feet/boots/basic/male/{A}.png'], [30, 'torso/clothes/robe/female/{A}/brown.png'], [40, 'hair/balding/adult/{A}.png']]), weapon: function () { return []; } },
+  villager_f: { atk: null, anims: ['walk'], layers: base('female').concat([[15, 'feet/boots/basic/thin/{A}.png'], [30, 'torso/clothes/robe/female/{A}/forest_green.png'], [40, 'hair/plain/adult/{A}.png']]), weapon: function () { return []; } },
   ranger: { atk: 'shoot', draw: { a: 'shoot', f0: 0, f1: 7 }, snd: 'bow', carry: 1, stance: { a: 'shoot', f: 3 }, anims: ['walk', 'walkw', 'hurt', 'shoot'], layers: base('female').concat([[15, 'feet/boots/basic/thin/{A}.png'], [20, 'legs/pants/thin/{A}.png'], [30, 'torso/armour/leather/female/{A}.png'], [40, 'hair/plain/adult/{A}.png']]), weapon: bow }
 };
 var man = {}, need = new Set(), miss = [];
