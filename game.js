@@ -20,12 +20,14 @@
     if (k === 't') { talkNearest(); return; }
     if (k === 'tab') { e.preventDefault(); g.tab(); }
     else if (k === 'f') g.engage();
-    else if (k === 'escape') { if (invOpen()) toggleInv(false); else if (menuOpen()) toggleMenu(false); else { g.p.engaged = false; g.p.dest = null; } }
+    else if (k === 'escape') { if (mapOpen()) toggleMap(false); else if (questOpen()) toggleQuest(false); else if (invOpen()) toggleInv(false); else if (menuOpen()) toggleMenu(false); else { g.p.engaged = false; g.p.dest = null; } }
     else if (k === 'c') toggleMenu();
     else if (k === 'i') toggleInv();
+    else if (k === 'j') toggleQuest();
+    else if (k === 'm') toggleMap();
     else if (k === 'e') gatherNow();
     else if (k === 'h') g.useTonic();
-    else if (k === 'm') { Snd.start(); $('mutebtn').textContent = Snd.toggleMute() ? 'Unmute (M)' : 'Mute (M)'; }
+    else if (k === 'n') { Snd.start(); $('mutebtn').textContent = Snd.toggleMute() ? 'Unmute (N)' : 'Mute (N)'; }
     else if (k === ' ') { e.preventDefault(); wsBest(); }
     else if (k >= '1' && k <= '9') { var h = hot[+k - 1]; if (h) h.fn(); }
     if (['arrowup', 'arrowdown', 'arrowleft', 'arrowright'].indexOf(k) >= 0) e.preventDefault();
@@ -37,7 +39,7 @@
   document.addEventListener('click', function (e) { if (e.target.tagName === 'BUTTON') Snd.play('click'); });
   $('vol').value = Math.round(Snd.vol() * 100); $('vol').oninput = function () { Snd.start(); Snd.setVol(this.value / 100); };
   $('musvol').value = Math.round(Snd.mus() * 100); $('musvol').oninput = function () { Snd.start(); Snd.setMus(this.value / 100); };
-  $('fxvol').value = Math.round(Snd.fx() * 100); $('fxvol').oninput = function () { Snd.start(); Snd.setFx(this.value / 100); Snd.play('hit'); }; $('mutebtn').textContent = Snd.muted() ? 'Unmute (M)' : 'Mute (M)';
+  $('fxvol').value = Math.round(Snd.fx() * 100); $('fxvol').oninput = function () { Snd.start(); Snd.setFx(this.value / 100); Snd.play('hit'); }; $('mutebtn').textContent = Snd.muted() ? 'Unmute (N)' : 'Mute (N)';
   var md = null, stepT = 0, lastX = 0, lastY = 0;
   function cpos(e) { var r = cv.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; }
   cv.addEventListener('contextmenu', function (e) { e.preventDefault(); });
@@ -119,7 +121,7 @@
   }
   function trustTip(tid) {
     var d = g.tdef(tid), list = d.skills.map(function (k) { var o = ED.abil[k] || ED.ws[k]; return row(o.n, (ED.abil[k] ? '' : 'WS: ') + o.blurb.replace(/\.$/, '')); }).join('');
-    return '<div class="tt-h"><b>' + d.n + '</b><span>' + ED.jobName(d.job) + ' - ' + d.role + '</span></div><div class="tt-b">' + d.tip + '</div>' + list + row('Summon time', '5 seconds (stand still)');
+    return '<div class="tt-h"><b>' + d.n + '</b><span>' + ED.jobName(d.job) + ' - ' + d.role + '</span></div><div class="tt-b">' + d.tip + '</div>' + list + row('Summon time', '5 seconds (stand still)') + (g.sv.tr[tid] ? '' : '<div class="tt-lock">Locked. Finish "' + ED.quests[ED.trustQuest[tid]].n + '" in town (' + d.questHint + ').</div>');
   }
   $('party').addEventListener('mousemove', function (e) { var r = e.target.closest ? e.target.closest('.pm') : null, tid = r && r.dataset.tid; if (!tid) hideTip(); else showTip('t:' + tid, function () { return trustTip(tid); }, e); });
   $('party').addEventListener('mouseleave', hideTip);
@@ -178,6 +180,40 @@
   $('shoplist').addEventListener('click', function (e) { var sid = e.target.dataset && e.target.dataset.sell; if (sid) { g.sellItem(sid, 1); Snd.play('click'); renderShop(); invSig = ''; return; } var id = e.target.dataset && e.target.dataset.id; if (id && e.target.tagName === 'BUTTON') { if (g.buy(id, +e.target.dataset.p)) { Snd.play('learn'); } renderShop(); invSig = ''; skSig = ''; sig = ''; } });
   $('shoplist').addEventListener('mousemove', function (e) { var r = e.target.closest ? e.target.closest('.shoprow') : null; if (!r) hideTip(); else showTip('shop:' + r.dataset.id, function () { return itemTip(r.dataset.id); }, e); });
   $('shoplist').addEventListener('mouseleave', hideTip); $('shopclose').onclick = closeShop;
+
+  /* ---------- map (M) and minimap ---------- */
+  var mapLast = 0;
+  function mapOpen() { return $('w-map').style.display !== 'none'; }
+  function toggleMap(show) { var on = show === undefined ? !mapOpen() : show; $('w-map').style.display = on ? 'block' : 'none'; mapLast = 0; }
+  function drawMap(c, big) {
+    var x = c.getContext('2d'), Z = g.Z, gf = SP.gfx(Z), sc = Math.min(c.width / Z.W, c.height / Z.H), mx = (c.width - Z.W * sc) / 2, my = (c.height - Z.H * sc) / 2, r = big ? 5 : 3;
+    x.imageSmoothingEnabled = true; x.fillStyle = '#0a0e22'; x.fillRect(0, 0, c.width, c.height); x.drawImage(gf.ground, mx, my, Z.W * sc, Z.H * sc);
+    function dot(px, py, col, rr) { x.fillStyle = col; x.fillRect(Math.round(mx + px * sc - rr / 2), Math.round(my + py * sc - rr / 2), rr, rr); }
+    (Z.buildings || []).forEach(function (b) { x.fillStyle = 'rgba(80,140,255,.8)'; x.fillRect(Math.round(mx + b.x * sc), Math.round(my + (b.y - 46) * sc), Math.max(2, Math.round(b.w * sc)), Math.max(2, Math.round(46 * sc))); });
+    (Z.lines || []).forEach(function (l) { x.fillStyle = '#ffd040'; x.fillRect(Math.round(mx + l.x * sc), Math.round(my + l.y * sc), Math.max(3, Math.round(l.w * sc)), Math.max(3, Math.round(l.h * sc))); if (big) { x.fillStyle = '#ffe890'; x.font = '11px sans-serif'; x.fillText(l.label || l.to, Math.max(4, Math.min(c.width - 150, mx + l.x * sc - 20)), Math.max(12, Math.min(c.height - 4, my + l.y * sc - 4))); } });
+    (Z.gather || []).forEach(function (sp) { if (g.gatherSpotReady(sp)) dot(sp.x, sp.y, '#fff0a0', r - 1); });
+    (Z.landmarks || []).forEach(function (l) { dot(l.x, l.y, '#a0f0ff', r); if (big) { x.fillStyle = '#c8f4ff'; x.font = '11px sans-serif'; x.fillText(l.label, mx + l.x * sc + 6, my + l.y * sc + 4); } });
+    g.npcs.forEach(function (n) { dot(n.x, n.y, '#7fe08a', r); if (big && g.questMarker(n)) { x.fillStyle = '#ffe040'; x.font = 'bold 12px sans-serif'; x.fillText(g.questMarker(n), mx + n.x * sc + 5, my + n.y * sc - 3); } });
+    g.mons.forEach(function (m) { if (!m.dead) dot(m.x, m.y, m.nm || m.kind === 'boss' ? '#ff8a20' : '#ff4040', m.nm || m.kind === 'boss' ? r + 1 : r - 1); });
+    g.trusts.forEach(function (t) { dot(t.x, t.y, '#9fd0ff', r - 1); });
+    if (Math.floor(g.t * 3) % 2 || big) dot(g.p.x, g.p.y, '#ffffff', r + 2); dot(g.p.x, g.p.y, '#d82020', r - 1);
+  }
+  function mapTick() { if (g.t - mapLast < 0.25) return; mapLast = g.t; drawMap($('minimap'), false); if (mapOpen()) { drawMap($('mapcv'), true); $('mapzone').textContent = g.Z.name + (g.Z.lvRange ? '  (Lv ' + g.Z.lvRange[0] + '-' + g.Z.lvRange[1] + ')' : '  (safe town)'); } }
+  $('mapclose').onclick = function () { toggleMap(false); };
+
+  /* ---------- quest log (J) and tracker ---------- */
+  function questOpen() { return $('w-quest').style.display !== 'none'; }
+  function toggleQuest(show) { var on = show === undefined ? !questOpen() : show; $('w-quest').style.display = on ? 'block' : 'none'; qSig = ''; if (on) renderQuest(); }
+  var qSig = '';
+  function renderQuest() {
+    var sig = JSON.stringify(g.sv.quests) + g.count('hot_pie') + Object.keys(g.sv.inv).length + g.zoneId; if (sig === qSig && !questOpen()) { return; } qSig = sig; var act = g.qActiveIds(), out = '';
+    act.forEach(function (id) { var q = ED.quests[id], s = g.sv.quests[id]; out += '<div class="qq"><h4>' + q.n + '<span class="tag">' + q.kind + '</span></h4>'; q.steps.forEach(function (st, i) { out += '<div class="qs ' + (i < s.s ? 'done' : i === s.s ? 'cur' : '') + '">' + (i < s.s ? '&#10003; ' : i === s.s ? '&#9654; ' : '&#9675; ') + (i === s.s ? g.qText(id) : st.txt) + '</div>'; }); out += '<div class="sub" style="padding-left:12px;margin-top:2px">' + q.hint + '</div></div>'; });
+    if (!act.length) out += '<div class="sub">No active quests. Look for people with a yellow ! over their heads in town.</div>';
+    var done = Object.keys(g.sv.quests).filter(function (k) { return g.sv.quests[k].done && ED.quests[k]; }); out += '<div class="qq"><h4>Completed (' + done.length + ')</h4>' + (done.map(function (k) { return '<div class="qs done">' + ED.quests[k].n + '</div>'; }).join('') || '<div class="sub">None yet.</div>') + '</div>';
+    $('questlist').innerHTML = out;
+    var tr = act.slice(0, 3).map(function (id) { return '<b>' + ED.quests[id].n + '</b><div>' + g.qText(id) + '</div>'; }).join(''); $('tracker').innerHTML = tr; $('tracker').style.display = tr && !inDialog() ? 'block' : 'none';
+  }
+  $('questclose').onclick = function () { toggleQuest(false); }; $('questbtn').onclick = function () { toggleQuest(); };
 
   /* ---------- panels ---------- */
   var jobOpts = Object.keys(ED.jobs).map(function (j) { return '<option value="' + j + '">' + ED.jobs[j].n + '</option>'; }).join('');
@@ -248,7 +284,7 @@
   function gatherNow() { var sp = g.gatherNear(); if (sp) { g.gather(sp); Snd.play('learn'); } }
 
   function updatePanels() {
-    buildHotbar(); $('wallet').innerHTML = COIN + g.sv.embers + ' Embers'; if (shopId) $('shophead').innerHTML = 'Your Embers: ' + COIN + g.sv.embers; if (talk && Math.hypot(g.p.x - talk.n.x, g.p.y - talk.n.y) > 140) closeTalk(); if (shopId && Math.hypot(g.p.x - g.npcs.filter(function (n) { return n.npc.shop === shopId; })[0].x, g.p.y - g.npcs.filter(function (n) { return n.npc.shop === shopId; })[0].y) > 160) closeShop(); if (menuOpen()) renderSkillList(); if (invOpen()) renderInv();
+    buildHotbar(); renderQuest(); mapTick(); $('wallet').innerHTML = COIN + g.sv.embers + ' Embers'; if (shopId) $('shophead').innerHTML = 'Your Embers: ' + COIN + g.sv.embers; if (talk && Math.hypot(g.p.x - talk.n.x, g.p.y - talk.n.y) > 140) closeTalk(); if (shopId && Math.hypot(g.p.x - g.npcs.filter(function (n) { return n.npc.shop === shopId; })[0].x, g.p.y - g.npcs.filter(function (n) { return n.npc.shop === shopId; })[0].y) > 160) closeShop(); if (menuOpen()) renderSkillList(); if (invOpen()) renderInv();
     var html = '';
     g.party().forEach(function (e) {
       var hp = smooth(e.id, 'hp', e.hp), mp = smooth(e.id, 'mp', e.mp), eng = e.isPlayer ? e.engaged : !!e.tgtv;
@@ -261,7 +297,7 @@
     else { $('tname').textContent = 'No target'; $('thp').style.width = 0; $('tinfo').textContent = 'Click a monster or press Tab.'; }
     $('engbtn').textContent = g.p.engaged ? 'Disengage (F)' : 'Engage (F)'; $('engbtn').classList.toggle('on', !!g.p.engaged);
     var tids = g.trusts.map(function (x) { return x.tid; });
-    [].forEach.call($('trusts').children, function (b) { b.className = tids.indexOf(b.dataset.id) >= 0 ? 'on' : ''; });
+    [].forEach.call($('trusts').children, function (b) { var lk = !g.sv.tr[b.dataset.id], d = g.tdef(b.dataset.id); b.className = (tids.indexOf(b.dataset.id) >= 0 ? 'on' : '') + (lk ? ' locked' : ''); var tx = lk ? d.n.split(' ')[0] + ': locked, see quest' : d.n.split(' ')[0] + ' - ' + ED.jobName(d.job); if (b.textContent !== tx) b.textContent = tx; });
     var camp = g.inCamp(); $('campstate').textContent = camp ? '(in town: you can change)' : '(only inside the town)'; $('jobbtn').disabled = !camp;
     var j = g.sv.jobs; if (menuOpen()) $('joblv').innerHTML = Object.keys(j).map(function (k) { return '<div class="tt-l"><span>' + (k === g.sv.main ? '&#9654; ' : k === g.sv.sub ? '&#9655; ' : '') + ED.jobs[k].n + (k === g.sv.main ? ' (main)' : k === g.sv.sub ? ' (sub, Lv ' + g.subLv() + ' now)' : '') + '</span><b>Lv ' + j[k].lv + (j[k].lv < ED.maxLv ? ' &nbsp; XP ' + j[k].xp + '/' + ED.xpNeed(j[k].lv) : ' MAX') + '</b></div>'; }).join('');
     var gr = g.sv.gear; $('gear').textContent = 'Gear: ' + (['weapon', 'body', 'charm', 'ring'].map(function (s) { return gr[s] ? ED.items[gr[s]].n : '-'; }).join(', ')) + ' | Tonics: ' + g.count('tonic') + ' | Orrath defeated: ' + g.sv.bossKills;
@@ -352,7 +388,7 @@
       if (keys.q) R3.rotate(-1.8 * dt); if (keys.e) R3.rotate(1.8 * dt);
       g.step(dt, { dx: Math.cos(yw) * kx - Math.sin(yw) * ky, dy: -Math.sin(yw) * kx - Math.cos(yw) * ky });
       if (at) autotest();
-      if (shot === 'party' || shot === 'levelup' || shot === 'provoke' || shot === 'tip' || shot === 'town' || shot === 'shop' || shot === 'inv') shotScript2(); else if (shot) shotScript();
+      if (shot === 'party' || shot === 'levelup' || shot === 'provoke' || shot === 'tip' || shot === 'town' || shot === 'shop' || shot === 'inv' || shot === 'zone') shotScript2(); else if (shot) shotScript();
     }
     stepT -= dt; if (Math.hypot(g.p.x - lastX, g.p.y - lastY) > 0.5) { if (stepT <= 0) { Snd.play('step'); stepT = 0.38; } } lastX = g.p.x; lastY = g.p.y;
     handleEvents(); R3.frame(dt, frozen, !render);
@@ -375,6 +411,7 @@
   /* ?shot=party|levelup : party spread around a monster, or a level-up mid-effect */
   function shotScript2() {
     var p = g.p; shotN++;
+    if (shot === 'zone') { if (shotN === 1) { var zz = (params.match(/z=(\w+)/) || [0, 'ashfield'])[1]; g.learnAll(); g.unlockAll(); g.setZone(zz); if (zz === 'scorch') { g.p.x = 1500; g.p.y = 620; } if (zz === 'whisper') { g.p.x = 980; g.p.y = 800; } if (zz === 'ashfield') { g.p.x = 700; g.p.y = 500; } if (/map/.test(params)) toggleMap(true); if (/quest/.test(params)) { g.sv.quests.M1 = { s: 1, n: 1 }; g.sv.quests.S1 = { s: 0, n: 0 }; toggleQuest(true); } } if (shotN === 40) { frozen = true; document.title = 'SHOT READY'; } return; }
     if (shot === 'town' || shot === 'shop' || shot === 'inv') { if (shotN === 1 && shot === 'inv') { g.learnAll(); ['hare_pelt', 'hare_pelt', 'hare_pelt', 'gnasher_fang', 'sun_petal', 'sun_petal', 'ember_shard', 'ether', 'hot_pie', 'iron_sword', 'chain_vest', 'scroll_fire2', 'manual_berserk', 'leather_cap', 'bronze_shield'].forEach(function (i) { g.addItem(i); }); g.equip('iron_sword', true); g.equip('chain_vest', true); g.addItem('ward_stone'); } if (shotN === 6 && shot === 'inv') toggleInv(true); if (shotN === 1) { p.x = 700; p.y = 650; g.sv.embers = 640; if (shot === 'shop') { g.p.x = 480; g.p.y = 400; } R3.setZone(); } if (shotN === 6 && shot === 'shop') openShop('magic'); if (shotN === 40) { frozen = true; document.title = 'SHOT READY'; } return; }
     if (shotN === 1) {
       if (g.zoneId !== 'ashfield') g.setZone('ashfield'); g.learnAll(); var m = g.mons.filter(function (x) { return x.kind === 'gnasher'; })[0], j = g.sv.jobs.WAR; g.sv.main = 'WAR'; g.sv.sub = 'WHM'; j.lv = 5; j.xp = shot === 'levelup' ? ED.xpNeed(5) - 1 : 120; g.recalc(true);

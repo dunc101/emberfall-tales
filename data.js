@@ -3,7 +3,7 @@ var ED = {};
 ED.K = 1.5; /* map scale: v3 was 1500x900 */
 ED.W = 1500 * ED.K; ED.H = 900 * ED.K;
 ED.camp = { x: 110 * ED.K, y: 450 * ED.K, r: 70 };
-ED.maxLv = 10;
+ED.maxLv = 20;
 /* a new character knows auto-attack plus one skill per job; everything else is bought (scrolls and manuals) */
 ED.starter = ['provoke', 'cure', 'fire', 'sneak', 'cleave', 'crack', 'spark', 'flurry'];
 ED.pond = { x: 1000 * ED.K, y: 790 * ED.K, rx: 120 * ED.K, ry: 60 * ED.K };
@@ -88,6 +88,24 @@ ED.trusts = [
   { id: 'ranger', n: 'Rook Ashgrove', job: 'RNG', role: 'Damage', tip: 'Damage dealer: shoots arrows from a distance and uses Piercing Shot.', hp: [50, 16], mp: [0, 0], atk: [3, 1.3], def: [2, 0.8], delay: 3.0, wdmg: 7, ranged: true, col: '#7fa86a' }
 ];
 ED.xpNeed = function (lv) { return Math.round(30 * Math.pow(lv, 1.55)); };
+/* ---- monsters of the new zones. spr = sprite, scale = size, nm = notorious monster, xpm/emb = XP and Ember multipliers, hh = height of the name tag ---- */
+(function () {
+  var M = {
+    jackal: { n: 'Rustfang Jackal', lv: [2, 5], hp: [22, 12], atk: [4, 1.8], def: [1, 0.5], delay: 2.6, spd: 88, r: 12, aggro: 120, weak: { blizzard: 1.25 }, col: '#b8884a', hh: 30, drops: [['tonic', 0.1]], mats: [['jackal_tooth', 0.5]] },
+    thornjaw: { n: 'Old Thornjaw', nm: 1, xpm: 3, emb: 4, lv: [7, 7], hp: [60, 24], atk: [6, 2.2], def: [3, 0.9], delay: 3.2, spd: 62, r: 20, aggro: 140, weak: { fire: 1.5 }, col: '#6a8a4a', spr: 'gnasher', scale: 1.35, hh: 50, tpMove: { n: 'Thorn Rush', mult: 1.8 }, drops: [['silver_charm', 0.5]], mats: [['gnasher_fang', 1]] },
+    moss_imp: { n: 'Moss Imp', lv: [5, 7], hp: [34, 16], atk: [5, 2.1], def: [2, 0.8], delay: 2.8, spd: 80, r: 12, aggro: 130, weak: { fire: 1.5 }, col: '#4a8a4a', spr: 'imp', hh: 38, drops: [['tonic', 0.1], ['ether', 0.06]], mats: [['imp_horn', 0.5]] },
+    gloomcap: { n: 'Gloomcap', lv: [5, 8], hp: [40, 18], atk: [5, 2], def: [3, 1], delay: 3.4, spd: 40, r: 14, aggro: 90, weak: { fire: 1.5, blizzard: 0.8 }, col: '#8a5a9a', spr: 'mush', hh: 36, tpMove: { n: 'Spore Puff', mult: 1.5 }, drops: [['ether', 0.08]], mats: [['cap_spore', 0.55]] },
+    hollow_stag: { n: 'Hollow Stag', lv: [7, 9], hp: [48, 20], atk: [6, 2.4], def: [3, 1], delay: 3, spd: 78, r: 18, aggro: 140, weak: { thunder: 1.4 }, col: '#8a7a6a', spr: 'stag', hh: 50, drops: [['tonic', 0.1], ['leather_pants', 0.04]], mats: [['stag_antler', 0.45]] },
+    webspinner: { n: 'Webspinner', lv: [8, 10], hp: [50, 21], atk: [7, 2.6], def: [2, 0.9], delay: 2.7, spd: 70, r: 16, aggro: 140, weak: { fire: 1.5 }, col: '#4a3a5a', spr: 'spider', hh: 32, tpMove: { n: 'Web Bite', mult: 1.7 }, drops: [['ether', 0.08], ['iron_boots', 0.03]], mats: [['web_silk', 0.55]] },
+    weaveclaw: { n: 'Grandmother Weaveclaw', nm: 1, xpm: 3, emb: 4, lv: [11, 11], hp: [80, 30], atk: [8, 2.8], def: [4, 1.1], delay: 3, spd: 66, r: 24, aggro: 160, weak: { fire: 1.5 }, col: '#6a2a6a', spr: 'spider', scale: 1.6, hh: 56, tpMove: { n: 'Silken Snare', mult: 2 }, drops: [['iron_gauntlets', 0.6]], mats: [['web_silk', 1]] },
+    ash_wraith: { n: 'Ash Wraith', lv: [10, 12], hp: [60, 24], atk: [9, 3], def: [2, 1], delay: 3, spd: 66, r: 14, aggro: 150, weak: { light: 1.6, blizzard: 1.3 }, col: '#8a8ab8', spr: 'wraith', hh: 52, drops: [['ether', 0.1]], mats: [['wraith_ash', 0.5]] },
+    magma_crawler: { n: 'Magma Crawler', lv: [11, 13], hp: [68, 26], atk: [10, 3.2], def: [6, 1.6], delay: 3.3, spd: 55, r: 18, aggro: 140, weak: { blizzard: 1.6 }, col: '#c05a20', spr: 'crawler', hh: 30, drops: [['tonic', 0.1], ['chain_greaves', 0.03]], mats: [['slag_chunk', 0.5]] },
+    slag_golem: { n: 'Slag Golem', lv: [13, 15], hp: [90, 32], atk: [12, 3.6], def: [9, 2], delay: 3.8, spd: 40, r: 22, aggro: 120, weak: { gale: 1.5 }, col: '#6a5a5a', spr: 'golem', hh: 64, tpMove: { n: 'Slag Slam', mult: 1.8 }, drops: [['ether', 0.12], ['iron_helm', 0.04]], mats: [['ember_core', 0.35]] },
+    slagmaw: { n: 'Old Slagmaw', nm: 1, xpm: 3, emb: 4, lv: [16, 16], hp: [130, 40], atk: [13, 3.8], def: [10, 2.2], delay: 3.6, spd: 44, r: 28, aggro: 150, weak: { gale: 1.5 }, col: '#8a4a3a', spr: 'golem', scale: 1.35, hh: 84, tpMove: { n: 'Slag Slam', mult: 2 }, drops: [['steel_sword', 0.5]], mats: [['ember_core', 1]] }
+  };
+  Object.keys(M).forEach(function (k) { M[k].n2 = 1; ED.mons[k] = M[k]; });
+  ED.mons.hare.hh = 28; ED.mons.gnasher.hh = 36; ED.mons.boss.hh = 78; ED.mons.boss.xpm = 6; ED.mons.boss.lv = [17, 17]; ED.mons.boss.hp = [350, 100];
+})();
 /* ---- skill blurbs for the hover tooltips (ty = tag, rng = range, enm = enmity, fx = effect; damage and heal numbers are worked out in the game) ---- */
 (function () {
   var A = {

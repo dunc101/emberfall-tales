@@ -30,6 +30,7 @@
       list.push({ k: 'tree', i: dead ? 3 : bio === 'forest' ? (r() < 0.15 ? 2 : r() < 0.6 ? 0 : 1) : (r() < 0.2 ? 2 : (r() < 0.5 ? 0 : 1)), x: x, y: y });
     }
     for (var q2 = 0; q2 < 320 * area * (bio === 'scorch' ? 2.5 : 1) && list.length < 600 * area * dens; q2++) { var rx = 20 + r() * (Z.W - 40), ry = 50 + r() * (Z.H - 50); if (ok(rx, ry)) list.push({ k: 'rock', i: r() < 0.5 ? 0 : 1, x: rx, y: ry }); }
+    (Z.landmarks || []).forEach(function (l) { list.push({ k: 'deco', d: l.k, x: l.x, y: l.y }); });
     return list;
   }
   function drawTent(x, y) {
@@ -58,7 +59,7 @@
   R3.whenReady = function (f) { if (R3.ready) f(); else readyCb.push(f); };
   R3.snap = function () { cam.x = g.p.x - W / 2; cam.y = g.p.y - H / 2; clampCam(); };
   R3.rotate = R3.tilt = R3.zoom = function () { }; R3.yaw = function () { return 0; };
-  R3.headH = function (e) { return e.team !== 'm' ? 56 : e.kind === 'hare' ? 28 : e.kind === 'gnasher' ? 36 : 78; };
+  R3.headH = function (e) { return e.team !== 'm' ? 56 : (ED.mons[e.kind].hh || 40); };
   R3.mark = function (x, z) { marker = { x: x * S, y: z * S, t: 0 }; };
   function clampCam() { var Z = curZ || g.Z; cam.x = Math.max(0, Math.min(Z.W - W, cam.x)); cam.y = Math.max(0, Math.min(Z.H - H, cam.y)); }
   R3.project = function (x, h, z) { return { x: (x * S - cam.x) * SC, y: (z * S - cam.y - h * S * 0.95) * SC, vis: true }; };
@@ -127,6 +128,7 @@
     }
     else if (k === 'summonstart') { ring(s.x, s.y, 0, 34, 34, 4.8, '#ffd890'); ring(s.x, s.y, 0, 22, 22, 4.8, '#fff0c0'); }
     else if (k === 'summon') { lvs.push({ e: s, t: 0, life: 1.5, small: true, ring: false }); ring(s.x, s.y, 0, 6, 60, 0.9, '#ffd890'); ring(s.x, s.y, 0, 4, 42, 0.8, '#fff4c8'); blob(s.x, s.y, 22, 26, 0.5, ['#ffffff', '#ffe8a8']); burst(s.x, s.y, 20, 26, ['#ffe8a8', '#ffffff', '#ffd060'], { sp: 90, up: 80, life: 0.9, s: 2, sh: 'star' }); }
+    else if (k === 'wardlight') { var wx = e.x.x, wy = e.x.y; ring(wx, wy, 0, 6, 120, 1.1, '#60e0ff'); ring(wx, wy, 0, 4, 80, 0.9, '#ffffff'); blob(wx, wy, 30, 44, 0.9, ['#ffffff', '#a0f0ff', '#40c0ff']); burst(wx, wy, 20, 44, ['#60e0ff', '#ffffff', '#a0f0ff'], { sp: 150, up: 150, life: 1.1, s: 2, sh: 'star' }); lvs.push({ e: { x: wx, y: wy }, t: 0, life: 2, small: false, ring: true }); shake = Math.max(shake, 4); }
     else if (k === 'arrow') later(0.4, function () { proj(pos(s, 24), pos(d, 20), ['#e8d8b0'], 0.16, function () { burst(d.x, d.y, 20, 6, ['#ffffff', '#ffe890'], { sp: 60, up: 30, life: 0.25, s: 2, sh: 'star' }); }, 1, true); });
     else if (k === 'shieldbash') { burst(d.x, d.y, 20, 14, ['#ffffff', '#ffe060', '#9fd0ff'], { sp: 80, up: 50, life: 0.5, s: 2, sh: 'star' }); ring(d.x, d.y, 0, 4, 26, 0.4, '#ffe060'); P({ x: d.x, y: d.y, z: 52, life: 0.8, sh: 'glyph', gl: '*', s: 3, col: '#ffe060', vz: 10 }); shake = Math.max(shake, 2); }
     else if (k === 'sentinel') { ring(s.x, s.y, 0, 12, 12, 1.0, '#9fd0ff', { rise: 44 }); ring(s.x, s.y, 0, 16, 16, 1.0, '#e0f4ff', { rise: 22 }); P({ x: s.x, y: s.y, z: 58, life: 1.0, sh: 'glyph', gl: 'D', s: 2, col: '#9fd0ff', vz: 6 }); }
@@ -248,13 +250,13 @@
     if (sh.glow && !e.dead && (mode === 'engaged' || mode === 'drawing')) { var tp = TIP[o.dir], gx = Math.round(x + tp[0]), gy = Math.round(y + tp[1] + bob), pu = 1 + Math.sin(g.t * 7 + o.st) * 0.5; ctx.globalAlpha = 0.28; disc(gx, gy, 5 + pu, 5 + pu, sh.glow); ctx.globalAlpha = 0.6; disc(gx, gy, 3, 3, sh.glow); ctx.globalAlpha = 1; disc(gx, gy, 1, 1, '#ffffff'); }
   }
   function drawMon(o, x, y) {
-    var e = o.e, m = SP.mon[e.kind]; if (!m) return; var f = o.mv ? Math.floor(o.ph) % 2 : 0, c = m.fr[f], w = c.width, h = c.height, flip = o.dir === 1, lunge = 0;
+    var e = o.e, def = ED.mons[e.kind], m = SP.mon[def.spr || e.kind], sc = def.scale || 1; if (!m) return; var f = o.mv ? Math.floor(o.ph) % 2 : 0, c = m.fr[f], w = c.width, h = c.height, flip = o.dir === 1, lunge = 0;
     if (o.atk > 0) { var u = 1 - o.atk / o.atkDur; lunge = Math.sin(u * 3.14) * (e.kind === 'boss' ? 12 : 8); }
     var tx = 0, ty = 0; if (lunge && o.face) { var d = Math.hypot(o.face[0] - e.x, o.face[1] - e.y) || 1; tx = (o.face[0] - e.x) / d * lunge; ty = (o.face[1] - e.y) / d * lunge * 0.6; }
     var idle = Math.round(Math.sin(g.t * 3 + o.st) * (e.kind === 'boss' ? 1.2 : 0.8));
     shadow(Math.round(x + tx), Math.round(y + ty), Math.round(w * 0.38));
     if (e.dead) ctx.globalAlpha = Math.max(0, 1 - o.dead / 1.0);
-    ctx.save(); ctx.translate(Math.round(x + tx), Math.round(y + ty - idle)); if (flip) ctx.scale(-1, 1);
+    ctx.save(); ctx.translate(Math.round(x + tx), Math.round(y + ty - idle)); ctx.scale(flip ? -sc : sc, sc);
     var yoff = e.dead ? Math.min(6, o.dead * 10) : 0;
     ctx.drawImage(c, -m.ax, -m.ay + yoff);
     var fc = (o.hurt > 0 && Math.floor(o.hurt * 24) % 2 === 0) ? 'rgba(255,255,255,0.7)' : (o.oflash > 0 ? (o.ofc === 'orange' ? 'rgba(255,120,20,' + ((0.22 + 0.3 * Math.abs(Math.sin(o.oflash * 11))) * Math.min(1, o.oflash * 2.2)).toFixed(2) + ')' : (Math.floor(o.oflash * 20) % 2 === 0 ? o.ofc : null)) : null);

@@ -1,8 +1,8 @@
 /* Headless fight test: node test.js */
 var C = require('./core.js'), ED = C.ED, assert = require('assert');
-function mkGame(main, sub, lv, party) {
+function mkGame(main, sub, lv, party, zone) {
   var g = new C.Game(null);
-  Object.keys(g.sv.jobs).forEach(function (j) { g.sv.jobs[j].lv = lv; }); g.learnAll(); g.unlockAll(); g.setZone('ashfield');
+  Object.keys(g.sv.jobs).forEach(function (j) { g.sv.jobs[j].lv = lv; }); g.learnAll(); g.unlockAll(); g.setZone(zone || 'ashfield');
   g.sv.main = main; g.sv.sub = sub; g.recalc(true);
   if (party) party.forEach(function (id) { g.summon(id, true); });
   return g;
@@ -36,7 +36,7 @@ var results = {}, total = 0, deep = 0;
 function run(name, main, sub, lv, party, kind) {
   var wins = 0, n = 6, ts = [];
   for (var i = 0; i < n; i++) {
-    var g = mkGame(main, sub, lv, party), lostFlag = false;
+    var g = mkGame(main, sub, lv, party, kind === 'boss' ? 'scorch' : 'ashfield'), lostFlag = false;
     var oDef = g.defeat; g.defeat = function () { lostFlag = true; oDef.call(g); };
     var r = fight(g, kind, 400); if (r.win && !lostFlag) { wins++; ts.push(r.t); }
   }
@@ -46,13 +46,13 @@ function run(name, main, sub, lv, party, kind) {
 var boss = process.argv[2] !== 'quick';
 run('Lv1 WAR vs hare', 'WAR', 'WHM', 1, null, 'hare');
 run('Lv5 BLM/WHM vs gnasher', 'BLM', 'WHM', 5, null, 'gnasher');
-run('Lv10 WAR/WHM solo vs boss', 'WAR', 'WHM', 10, null, 'boss');
-run('Lv10 WAR/THF solo vs boss', 'WAR', 'THF', 10, null, 'boss');
-run('Lv10 BLM/WHM solo vs boss', 'BLM', 'WHM', 10, null, 'boss');
-run('Lv10 THF/WAR solo vs boss', 'THF', 'WAR', 10, null, 'boss');
+run('Lv16 WAR/WHM solo vs boss', 'WAR', 'WHM', 16, null, 'boss');
+run('Lv16 WAR/THF solo vs boss', 'WAR', 'THF', 16, null, 'boss');
+run('Lv16 BLM/WHM solo vs boss', 'BLM', 'WHM', 16, null, 'boss');
+run('Lv16 THF/WAR solo vs boss', 'THF', 'WAR', 16, null, 'boss');
 var P4 = ['tank', 'healer', 'mage', 'ranger'], solo = 0, wins3 = {};
 [['WAR', 'WHM'], ['THF', 'WAR'], ['BLM', 'WHM']].forEach(function (j) {
-  for (var skip = 0; skip < 4; skip++) { var party = P4.filter(function (x, i) { return i !== skip; }); wins3[j[0] + '+' + party.join(',')] = run('Lv10 ' + j[0] + '/' + j[1] + ' + ' + party.join(','), j[0], j[1], 10, party, 'boss'); }
+  for (var skip = 0; skip < 4; skip++) { var party = P4.filter(function (x, i) { return i !== skip; }); wins3[j[0] + '+' + party.join(',')] = run('Lv16 ' + j[0] + '/' + j[1] + ' + ' + party.join(','), j[0], j[1], 16, party, 'boss'); }
 });
 /* Provoke / Flash: the user jumps to the top of the monster's hate list at once, and the monster turns on them */
 (function () {
@@ -101,6 +101,28 @@ var P4 = ['tank', 'healer', 'mage', 'ranger'], solo = 0, wins3 = {};
   assert(g.sellItem('iron_sword', 1) && g.sv.embers > 0, 'selling pays Embers'); g.addItem('ward_stone'); assert(!g.dropItem('ward_stone') && g.count('ward_stone') === 1, 'key items cannot be dropped'); assert(!g.sellItem('ward_stone', 1), 'key items cannot be sold');
   for (var i = 0; i < 40; i++) g.sv.inv['junk' + i] = 1, C3.ED.items['junk' + i] = { n: 'Junk', ty: 'Item', sell: 1 }; assert(!g.addItem('hare_pelt'), 'a full bag refuses new items');
   console.log('jobs and bag test OK');
+})();
+/* quests: offer, kills, hand-in, trust unlock; items; zone gates */
+(function () {
+  var C4 = require('./core.js'), g = new C4.Game(null), E = C4.ED; g.log = function () { }; g.setZone('town');
+  function npc(id) { return g.npcs.filter(function (n) { return n.npcId === id; })[0]; }
+  assert(!g.sv.tr.tank, 'Orsa starts locked'); g.summon('tank', true); assert.strictEqual(g.trusts.length, 0, 'a locked trust cannot be summoned');
+  assert.strictEqual(g.questMarker(npc('hale')), '!', 'quest giver shows a !'); var conv = g.talk(npc('hale')); assert(conv.choices[0].t === 'Accept quest', 'offer'); conv.choices[0].run(); assert(g.sv.quests.tr_orsa && !g.sv.quests.tr_orsa.done, 'quest started');
+  g.setZone('ashfield'); var emb0 = g.sv.embers; for (var i = 0; i < 3; i++) { var m = g.mons.filter(function (x) { return x.kind === 'hare' && !x.dead; })[0]; g.monDied(m); m.dead = true; }
+  assert.strictEqual(g.qStep('tr_orsa').t, 'talk', 'three kills moved to the report step'); g.setZone('town'); assert.strictEqual(g.questMarker(npc('hale')), '?', 'report marker');
+  g.talk(npc('hale')); assert(g.qDone('tr_orsa') && g.sv.tr.tank, 'turn-in finishes the quest and unlocks Orsa'); assert(g.sv.embers >= emb0 + 60, 'quest pays Embers'); g.summon('tank', true); assert.strictEqual(g.trusts.length, 1, 'unlocked trust can be summoned');
+  /* an item quest: buy, hand in; a key item used at a place */
+  g.sv.embers = 500; var c2 = g.talk(npc('wynn')); c2.choices.filter(function (c) { return c.run; })[0].run(); assert(g.sv.quests.S1, 'S1 accepted'); g.buy('hot_pie', 18); g.buy('hot_pie', 18); g.questTick(); assert.strictEqual(g.qStep('S1').t, 'deliver', 'collecting 2 pies advances'); g.talk(npc('lio')); assert(g.qDone('S1') && g.count('hot_pie') === 0, 'giving the pies completes S1');
+  g.sv.jobs.WAR.lv = 5; g.talk(npc('elder')).choices[0].run(); g.talk(npc('brenn')); assert.strictEqual(g.sv.quests.M1.s, 1, 'letter delivered to Brenn'); assert.strictEqual(g.count('elder_letter'), 0);
+  g.setZone('ashfield'); for (i = 0; i < 4; i++) { var j = g.mons.filter(function (x) { return x.kind === 'jackal' && !x.dead; })[0]; g.monDied(j); j.dead = true; } g.setZone('town'); g.talk(npc('elder')); assert(g.qDone('M1'), 'M1 done');
+  g.talk(npc('elder')).choices[0].run(); assert.strictEqual(g.count('ward_stone'), 1, 'M2 gives the Warding Stone'); g.setZone('ashfield'); g.p.x = 100; g.p.y = 100; assert(g.useItem('ward_stone') === true && g.count('ward_stone') === 1, 'cannot use the stone away from the shrine'); g.p.x = 1900; g.p.y = 760; assert(g.useItem('ward_stone') && g.sv.quests.M2.s === 1, 'using the stone at the shrine advances M2');
+  /* zone gates and every zone loads */
+  g.setZone('town'); g.p.x = 700; g.p.y = 20; g.lineCd = 0; g.step(0.1, { dx: 0, dy: 0 }); assert.strictEqual(g.zoneId, 'town', 'the north gate is sealed until Light the Ward is done'); g.sv.quests.M2 = { done: 1 }; g.p.x = 700; g.p.y = 20; g.lineCd = 0; g.step(0.1, { dx: 0, dy: 0 }); assert.strictEqual(g.zoneId, 'whisper', 'north gate opens after M2');
+  ['town', 'ashfield', 'whisper', 'scorch'].forEach(function (z) { g.setZone(z); assert(g.Z.name && g.p.x > 0 && g.p.y > 0 && g.Z.lines.length, z + ' loads'); g.step(0.1, { dx: 0, dy: 0 }); });
+  g.setZone('scorch'); assert(g.mons.some(function (m) { return m.kind === 'boss'; }), 'the boss lives in Scorched Pass');
+  Object.keys(E.quests).forEach(function (id) { var q = E.quests[id]; assert(q.steps.length && q.rw && q.offer, id + ' is complete'); q.steps.forEach(function (st) { if (st.kind) assert(E.mons[st.kind], id + ': unknown monster ' + st.kind); if (st.item) assert(E.items[st.item], id + ': unknown item ' + st.item); }); Object.keys(q.rw.items || {}).forEach(function (k) { assert(E.items[k], id + ': unknown reward ' + k); }); });
+  assert(Object.keys(E.quests).length >= 12, 'at least 12 quests');
+  console.log('quest, zone and gate tests OK');
 })();
 console.log('bodies closer than 60% of their radii: ' + deep + ' of ' + total + ' checks');
 var assert = require('assert');

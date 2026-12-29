@@ -84,3 +84,12 @@ button:hover { background: rgba(70, 92, 170, .9); } button:disabled { opacity: .
 #invdetail { margin-top: 6px; min-height: 70px; } #invdetail .btns { display: flex; gap: 6px; margin-top: 4px; }
 .eqrow { display: flex; align-items: center; gap: 6px; padding: 2px 3px; border-bottom: 1px solid rgba(169, 188, 240, .15); cursor: pointer; } .eqrow:hover { background: rgba(80, 100, 200, .25); } .eqrow img { width: 24px; height: 24px; image-rendering: pixelated; } .eqrow span.sl { width: 44px; color: #8d9bc4; font-size: 11px; }
 #shophead button.tabon { background: rgba(110, 130, 220, .9); }
+
+#w-quest { left: 50%; top: 46%; transform: translate(-50%, -50%); width: 560px; max-height: 70vh; overflow-y: auto; z-index: 6; }
+.qq { margin: 6px 0 10px; padding-bottom: 6px; border-bottom: 1px solid rgba(169, 188, 240, .2); } .qq h4 { margin: 0 0 3px; color: #ffe8b0; font-size: 13px; } .qq .tag { font-size: 10px; letter-spacing: 1px; color: #9fb4e8; margin-left: 6px; text-transform: uppercase; }
+.qs { font-size: 12px; padding-left: 12px; color: #8d9bc4; } .qs.done { color: #7fd09a; text-decoration: line-through; } .qs.cur { color: #ffffff; font-weight: 600; }
+#tracker { left: 10px; top: 10px; max-width: 300px; font-size: 12px; pointer-events: none; padding: 4px 8px; } #tracker b { color: #ffe8b0; } #tracker div { color: #cfd8f8; }
+#trusts button.locked { opacity: .55; filter: grayscale(.7); }
+
+#minimap { right: 10px; top: 54px; width: 150px; height: 110px; padding: 0; border-radius: 6px; image-rendering: pixelated; pointer-events: none; }
+#w-map { left: 50%; top: 46%; transform: translate(-50%, -50%); z-index: 6; } #mapcv { display: block; background: #0a0e22; margin: 2px 0 4px; border: 1px solid #3a4a88; } #mapzone { color: #ffe8b0; margin-left: 8px; letter-spacing: 0; text-transform: none; }

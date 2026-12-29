@@ -58,6 +58,8 @@
   S.gale = function (t) { noise(t, 0.5, 0.3, 'bandpass', 600, 3500); tone(500, t, 0.4, 'sine', 0.05, 1200); };
   S.thunder = function (t) { noise(t, 0.12, 0.4, 'highpass', 3000, 8000); noise(t + 0.1, 0.5, 0.25, 'lowpass', 1200, 150); tone(80, t + 0.1, 0.4, 'sine', 0.3, 40); };
   S.smite = function (t) { [1175, 1568, 2093].forEach(function (f, i) { tone(f, t + i * 0.05, 0.6, 'sine', 0.1); }); noise(t, 0.2, 0.12, 'highpass', 5000); };
+  S.quest = function (t) { [659, 784, 988].forEach(function (f, i) { tone(f, t + i * 0.1, 0.6, 'triangle', 0.09); }); tone(1319, t + 0.35, 0.8, 'sine', 0.06); };
+  S.wardlight = function (t) { [523, 784, 1047, 1568].forEach(function (f, i) { tone(f, t + i * 0.12, 1.2, 'sine', 0.09); }); noise(t, 0.8, 0.18, 'bandpass', 400, 5000); tone(80, t, 0.8, 'sine', 0.3, 40); };
   S.learn = function (t) { [784, 988, 1319, 1568].forEach(function (f, i) { tone(f, t + i * 0.09, 0.5, 'triangle', 0.09); }); };
   function shout(t) {
     var o = ctx.createOscillator(), g = ctx.createGain(), f1 = ctx.createBiquadFilter(), f2 = ctx.createBiquadFilter();

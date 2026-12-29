@@ -32,7 +32,8 @@
       self.moveTo(n, w[0], w[1], 2, dt); n.fdir = faceDir(w[0] - n.x, w[1] - n.y);
     });
     if (this.lineCd > 0) this.lineCd -= dt;
-    else if (!p.dead) { var L = this.Z.lines || []; for (var i = 0; i < L.length; i++) { var l = L[i]; if (p.x >= l.x && p.x <= l.x + l.w && p.y >= l.y && p.y <= l.y + l.h) { this.setZone(l.to, l.sx, l.sy); break; } } }
+    else if (!p.dead) { var L = this.Z.lines || []; for (var i = 0; i < L.length; i++) { var l = L[i]; if (p.x >= l.x && p.x <= l.x + l.w && p.y >= l.y && p.y <= l.y + l.h) { if (l.req && !this.qDone(l.req)) { if (!(this.blockCd > 0)) { this.log(l.block || 'The way is blocked.', 'sys'); this.blockCd = 5; } p.dest = null; var Z = this.Z, dx = Z.W / 2 - p.x, dy = Z.H / 2 - p.y, dl = Math.hypot(dx, dy) || 1; p.x += dx / dl * 70; p.y += dy / dl * 70; this.lineCd = 0.6; break; } this.setZone(l.to, l.sx, l.sy); break; } } }
+    if (this.blockCd > 0) this.blockCd -= dt;
     if (this.questTick) this.questTick(dt);
   };
 

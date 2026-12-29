@@ -11,6 +11,7 @@
   add('hot_pie', { n: 'Hot Pie', use: true, food: 1, hp: 50, sell: 12, ty: 'Food', d: 'Restores 50 HP and gives +3 attack for 5 minutes.' });
   add('hare_pelt', { n: 'Hare Pelt', ty: 'Material', sell: 6, d: 'Soft orange fur from a Cinder Hare.' });
   add('gnasher_fang', { n: 'Gnasher Fang', ty: 'Material', sell: 10, d: 'A curved fang from a Thornback Gnasher.' });
+  [['jackal_tooth', 'Jackal Tooth', 6, 'A yellowed tooth from a Rustfang Jackal.'], ['imp_horn', 'Imp Horn', 9, 'A small green horn.'], ['cap_spore', 'Cap Spore', 8, 'A pouch of purple spores.'], ['stag_antler', 'Stag Antler', 14, 'A pale antler, hollow and light.'], ['web_silk', 'Web Silk', 12, 'Strong, sticky silk.'], ['whisper_moss', 'Whisper Moss', 7, 'Soft grey-green moss from the deep wood.'], ['wraith_ash', 'Wraith Ash', 20, 'Cold ash that never settles.'], ['slag_chunk', 'Slag Chunk', 24, 'A hot lump of slag.'], ['ember_core', 'Ember Core', 40, 'The glowing heart of a golem.']].forEach(function (m) { add(m[0], { n: m[1], ty: 'Material', sell: m[2], d: m[3] }); });
   add('sun_petal', { n: 'Sunpetal', ty: 'Material', sell: 5, d: 'A warm yellow flower. Healers love it.' });
   add('ember_shard', { n: 'Ember Shard', ty: 'Material', sell: 14, d: 'A crystal that glows like a coal.' });
   /* key items: quest items, cannot be dropped or sold; keyUse ones are used at a place */

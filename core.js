@@ -166,29 +166,31 @@
   };
   G.monDied = function (m) {
     var d = ED.mons[m.kind], plv = this.main().lv, self = this;
-    m.resp = this.t + (d.boss ? 150 : 45); this.chain = null;
+    m.resp = this.t + (d.boss ? 150 : d.nm ? 300 : 45); this.chain = null;
     if (this.p.tgt === m) this.p.engaged = false;
     this.log('The ' + m.name + ' is defeated.', 'win');
-    if (plv < ED.maxLv) {
-      var xp = Math.max(1, Math.round(d.xp * Math.min(2, Math.max(0.1, 1 + (m.lvl - plv) * 0.3)))), j = this.main();
-      j.xp += xp; this.text(this.p, '+' + xp + ' XP', '#c9a0ff'); this.log('You gain ' + xp + ' experience points.', 'win');
-      while (j.lv < ED.maxLv && j.xp >= ED.xpNeed(j.lv)) {
-        var p0 = this.p, o = { hp: p0.mhp, mp: p0.mmp, atk: p0.atk, def: p0.def };
-        j.xp -= ED.xpNeed(j.lv); j.lv++; this.recalc(true);
-        this.log('You reach level ' + j.lv + '!', 'level');
-        this.log('HP +' + (p0.mhp - o.hp) + '   MP +' + (p0.mmp - o.mp) + '   Attack +' + Math.round(p0.atk - o.atk) + '   Defense +' + Math.round(p0.def - o.def) + '   (HP and MP restored)', 'level');
-        this.emit('levelup', p0, null, 'LEVEL UP!', { lv: j.lv });
-        this.trusts.forEach(function (tr) { self.setTrustLevel(tr, self.tdef(tr.tid), j.lv); self.emit('levelup', tr, null, '', { small: 1 }); });
-        Object.keys(ED.abil).forEach(function (k) { var a = ED.abil[k]; if (a.job === self.sv.main && a.lvl === j.lv) self.log('Learned ' + a.n + '.', 'level'); });
-        ED.jobs[this.sv.main].ws.forEach(function (k) { if (ED.ws[k].lvl === j.lv) self.log('Learned weapon skill ' + ED.ws[k].n + '.', 'level'); });
-      }
-      if (j.lv >= ED.maxLv) j.xp = 0;
-    }
+    if (plv < ED.maxLv) this.gainXp(Math.max(1, Math.round((8 + 3.2 * Math.pow(m.lvl, 1.3)) * (d.xpm || 1) * Math.min(2, Math.max(0.1, 1 + (m.lvl - plv) * 0.3)))));
+    if (this.questEvent) this.questEvent('kill', m.kind);
     d.drops.forEach(function (dr) { if (Math.random() < dr[1]) self.give(dr[0]); });
     if (d.mats) d.mats.forEach(function (dr) { if (Math.random() < dr[1]) self.give(dr[0]); });
     var emb = Math.max(1, Math.round((3 + m.lvl * 2.4) * (d.emb || 1) * rnd(0.8, 1.25))); this.addEmbers(emb); this.text(m, '+' + emb + ' Embers', '#ffd040'); this.log('You find ' + emb + ' Embers.', 'loot');
     if (d.boss) { this.sv.bossKills++; this.log('Cinderlord Orrath crumbles to embers. Emberfall is quiet.', 'level'); }
     this.persist();
+  };
+  /* experience goes to the current main job; each job keeps its own level and XP */
+  G.gainXp = function (xp) {
+    var self = this, j = this.main(); if (j.lv >= ED.maxLv) return;
+    j.xp += xp; this.text(this.p, '+' + xp + ' XP', '#c9a0ff'); this.log('You gain ' + xp + ' experience points.', 'win');
+    while (j.lv < ED.maxLv && j.xp >= ED.xpNeed(j.lv)) {
+      var p0 = this.p, o = { hp: p0.mhp, mp: p0.mmp, atk: p0.atk, def: p0.def };
+      j.xp -= ED.xpNeed(j.lv); j.lv++; this.recalc(true);
+      this.log('You reach level ' + j.lv + '!', 'level');
+      this.log('HP +' + (p0.mhp - o.hp) + '   MP +' + (p0.mmp - o.mp) + '   Attack +' + Math.round(p0.atk - o.atk) + '   Defense +' + Math.round(p0.def - o.def) + '   (HP and MP restored)', 'level');
+      this.emit('levelup', p0, null, 'LEVEL UP!', { lv: j.lv });
+      this.trusts.forEach(function (tr) { self.setTrustLevel(tr, self.tdef(tr.tid), j.lv); self.emit('levelup', tr, null, '', { small: 1 }); });
+      Object.keys(ED.abil).forEach(function (k) { var a = ED.abil[k]; if (a.job === self.sv.main && a.lvl === j.lv) self.log('You can now use ' + a.n + (self.sv.known[k] ? '.' : ' once you learn it (buy it in town).'), 'level'); });
+    }
+    if (j.lv >= ED.maxLv) j.xp = 0;
   };
   G.addEmbers = function (n) { this.sv.embers += n; };
   G.spend = function (n) { if (this.sv.embers < n) return false; this.sv.embers -= n; return true; };
@@ -492,5 +494,5 @@
   Game.load = function () { try { var s = localStorage.getItem('emberfall_save_v4') || localStorage.getItem('emberfall_save_v3') || localStorage.getItem('emberfall_save_v2') || localStorage.getItem('emberfall_save_v1'); var o = s ? JSON.parse(s) : null; if (o && (!o.jobs || !ED.jobs[o.main] || !ED.jobs[o.sub])) return null; return o; } catch (e) { return null; } };
 
   var out = { Game: Game, ED: ED };
-  if (typeof module !== 'undefined') { module.exports = out; require('./world.js'); require('./town.js'); require('./items.js'); } else window.Emberfall = out;
+  if (typeof module !== 'undefined') { module.exports = out; require('./world.js'); require('./town.js'); require('./items.js'); require('./quests.js'); } else window.Emberfall = out;
 })();
