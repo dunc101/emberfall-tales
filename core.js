@@ -12,9 +12,9 @@
     var sv = this.sv;
     JOBLIST.forEach(function (j) { if (!sv.jobs[j]) sv.jobs[j] = { lv: 1, xp: 0 }; });
     sv.gear = sv.gear || {};
-    this.p = this.mk({ name: 'You', team: 'p', x: ED.camp.x + 40, y: ED.camp.y, r: 10, spd: 140, isPlayer: true, hm: 1 });
+    this.p = this.mk({ name: 'You', team: 'p', x: ED.camp.x + 40, y: ED.camp.y, r: 10, sr: 14, spd: 140, isPlayer: true, hm: 1 });
     this.recalc(true);
-    this.trusts = []; this.mons = [];
+    this.trusts = []; this.mons = []; this.summonQ = [];
     this.saveT = 0;
     this.spawnAll();
     this.log('Welcome to Emberfall. Stand in the camp ring to change jobs.', 'sys');
@@ -68,18 +68,31 @@
     m.mhp = Math.round(lin(d.hp, lv)); m.hp = m.mhp; m.atk = lin(d.atk, lv); m.def = lin(d.def, lv); m.sw = rnd(1, d.delay);
     return m;
   };
-  G.resetMon = function (m) { m.hp = m.mhp; m.hate = {}; m.tp = 0; m.asleep = 0; m.tgt = null; m.cast = null; m.x = m.hx; m.y = m.hy; m.stolen = false; m.dead = false; };
+  G.resetMon = function (m) { m.hp = m.mhp; m.hate = {}; m.tp = 0; m.asleep = 0; m.tgt = null; m.cast = null; m.x = m.hx; m.y = m.hy; m.stolen = false; m.stun = 0; m.vol = {}; m.tgt = null; m.dead = false; };
 
   /* ---------- party ---------- */
   G.party = function () { return [this.p].concat(this.trusts).filter(function (e) { return !e.dead; }); };
-  G.summon = function (id) {
-    var def = ED.trusts.filter(function (t) { return t.id === id; })[0], ex = this.trusts.filter(function (t) { return t.tid === id; })[0];
+  G.tdef = function (id) { return ED.trusts.filter(function (t) { return t.id === id; })[0]; };
+  G.setTrustLevel = function (t, def, lv) { t.lvl = lv; t.mhp = Math.round(lin(def.hp, lv)); t.mmp = Math.round(lin(def.mp, lv)); t.hp = t.mhp; t.mp = t.mmp; t.atk = lin(def.atk, lv); t.def = lin(def.def, lv); };
+  G.summon = function (id, instant) {
+    var def = this.tdef(id), ex = this.trusts.filter(function (t) { return t.tid === id; })[0], p = this.p;
     if (ex) { this.trusts.splice(this.trusts.indexOf(ex), 1); this.log(ex.name + ' leaves your side.', 'sys'); return; }
-    if (this.p.cast || this.trusts.length >= 3) return;
-    var lv = this.main().lv;
-    var t = this.mk({ name: def.n, tid: id, team: 'p', x: this.p.x - 30, y: this.p.y + 20, r: 10, spd: 130, lvl: lv, delay: def.delay, wdmg: def.wdmg, hm: id === 'tank' ? 1.7 : 1 });
-    t.mhp = Math.round(lin(def.hp, lv)); t.mmp = Math.round(lin(def.mp, lv)); t.hp = t.mhp; t.mp = t.mmp; t.atk = lin(def.atk, lv); t.def = lin(def.def, lv);
-    this.trusts.push(t); this.log(def.n + ' (' + def.role + ') joins the party.', 'sys');
+    if (this.trusts.length >= 3) { this.log('Your party is full: 3 Trusts at most. Dismiss one first.', 'sys'); return; }
+    if (instant) { this.doSummon(id); return; }
+    if (p.cast) {
+      if (p.cast.id === 'summon' && p.cast.tid !== id && this.summonQ.indexOf(id) < 0 && this.trusts.length + this.summonQ.length + 1 < 3) { this.summonQ.push(id); this.log(def.n + ' will be summoned next.', 'sys'); } else this.log('You are busy casting.', 'sys');
+      return;
+    }
+    /* summoning is a 5 second magic cast: stand still, moving cancels it */
+    p.cast = { id: 'summon', tid: id, dst: null, end: this.t + 5, lv: 1, sx: p.x, sy: p.y, label: 'Summon: ' + def.n.split(' ')[0] };
+    this.log('You begin to summon ' + def.n + '. Stand still for 5 seconds.', 'magic'); this.emit('summonstart', p, null, 'Summon: ' + def.n.split(' ')[0]);
+  };
+  G.doSummon = function (id) {
+    var def = this.tdef(id); if (this.trusts.length >= 3 || this.trusts.some(function (t) { return t.tid === id; })) return;
+    var t = this.mk({ name: def.n, tid: id, job: def.job, team: 'p', x: this.p.x - 30, y: this.p.y + 20, r: 10, sr: 14, spd: 130, delay: def.delay, wdmg: def.wdmg, hm: id === 'tank' ? 1.7 : 1, ranged: !!def.ranged, selfOnly: id === 'tank' });
+    this.setTrustLevel(t, def, this.main().lv); this.trusts.push(t);
+    this.log(def.n + ' (' + ED.jobName(def.job) + ') joins the party.', 'sys'); this.emit('summon', t, null, null);
+    var nx = this.summonQ.shift(); if (nx) this.summon(nx);
   };
   G.dismissAll = function () { this.trusts = []; };
 
@@ -111,11 +124,14 @@
   };
 
   /* ---------- enmity and damage ---------- */
+  /* effective enmity = lasting hate + volatile burst (the burst from Provoke/Flash decays) */
+  G.eh = function (m, id) { return (m.hate[id] || 0) + ((m.vol && m.vol[id]) || 0); };
   G.addHate = function (m, src, n) {
     if (m.team !== 'm' || m.dead) return;
     m.hate[src.id] = (m.hate[src.id] || 0) + n * (src.hm || 1);
   };
   G.hit = function (src, dst, amt, tpGain) {
+    if (src.team === 'm' && dst.buffs && dst.buffs.sentinel > this.t) amt *= 0.5;
     amt = Math.max(1, Math.round(amt)); dst.hp -= amt;
     if (dst.asleep > this.t) { dst.asleep = 0; this.log(dst.name + ' wakes up.', 'info'); }
     if (dst.team === 'm') this.addHate(dst, src, amt); else dst.hate = {};
@@ -134,7 +150,7 @@
     this.log('You black out... and wake at the home camp.', 'bad');
     var self = this; this.mons.forEach(function (m) { if (!m.dead) self.resetMon(m); });
     var p = this.p; p.dead = false; p.hp = p.mhp; p.mp = p.mmp; p.tp = 0; p.x = ED.camp.x + 30; p.y = ED.camp.y; p.tgt = null; p.engaged = false; p.buffs = {}; p.cds = {};
-    this.trusts = []; this.chain = null; this.burst = null;
+    this.trusts = []; this.summonQ = []; this.p.cast = null; this.chain = null; this.burst = null;
   };
   G.monDied = function (m) {
     var d = ED.mons[m.kind], plv = this.main().lv, self = this;
@@ -143,11 +159,14 @@
     this.log('The ' + m.name + ' is defeated.', 'win');
     if (plv < ED.maxLv) {
       var xp = Math.max(1, Math.round(d.xp * Math.min(2, Math.max(0.1, 1 + (m.lvl - plv) * 0.3)))), j = this.main();
-      j.xp += xp; this.log('You gain ' + xp + ' experience points.', 'win');
+      j.xp += xp; this.text(this.p, '+' + xp + ' XP', '#c9a0ff'); this.log('You gain ' + xp + ' experience points.', 'win');
       while (j.lv < ED.maxLv && j.xp >= ED.xpNeed(j.lv)) {
+        var p0 = this.p, o = { hp: p0.mhp, mp: p0.mmp, atk: p0.atk, def: p0.def };
         j.xp -= ED.xpNeed(j.lv); j.lv++; this.recalc(true);
-        this.log('LEVEL UP! ' + ED.jobs[this.sv.main].n + ' is now level ' + j.lv + '.', 'level');
-        ED.abilNews = null;
+        this.log('You reach level ' + j.lv + '!', 'level');
+        this.log('HP +' + (p0.mhp - o.hp) + '   MP +' + (p0.mmp - o.mp) + '   Attack +' + Math.round(p0.atk - o.atk) + '   Defense +' + Math.round(p0.def - o.def) + '   (HP and MP restored)', 'level');
+        this.emit('levelup', p0, null, 'LEVEL UP!', { lv: j.lv });
+        this.trusts.forEach(function (tr) { self.setTrustLevel(tr, self.tdef(tr.tid), j.lv); self.emit('levelup', tr, null, '', { small: 1 }); });
         Object.keys(ED.abil).forEach(function (k) { var a = ED.abil[k]; if (a.job === self.sv.main && a.lvl === j.lv) self.log('Learned ' + a.n + '.', 'level'); });
         ED.jobs[this.sv.main].ws.forEach(function (k) { if (ED.ws[k].lvl === j.lv) self.log('Learned weapon skill ' + ED.ws[k].n + '.', 'level'); });
       }
@@ -167,7 +186,7 @@
 
   /* ---------- melee ---------- */
   G.swing = function (a, b) {
-    this.emit('swing', a, b);
+    this.emit('swing', a, b); if (a.ranged) this.emit('arrow', a, b);
     if (Math.random() > 0.92) { this.emit('miss', a, b); this.log(a.name + ' misses the ' + b.name + '.', 'info'); this.text(b, 'miss', '#aaa'); a.tp = Math.min(3000, a.tp + 15); return; }
     var base = (a.wdmg + this.ea(a)) * rnd(0.85, 1.15) - this.ed(b) * 0.5, crit = Math.random() < 0.08, sneak = a.buffs.sneak;
     if (sneak) { a.buffs.sneak = 0; crit = true; this.addHate(b, a, 80); }
@@ -197,7 +216,7 @@
   G.useWS = function (src, id, dst) {
     var w = ED.ws[id];
     if (src.tp < 1000 || !dst || dst.dead) { if (src.isPlayer) this.log(src.tp < 1000 ? 'Not enough TP.' : 'No target.', 'sys'); return false; }
-    if (dist(src, dst) > src.r + dst.r + 14) { if (src.isPlayer) this.log('Target is too far away.', 'sys'); return false; }
+    if (dist(src, dst) > (src.ranged ? 210 : src.r + dst.r + 14)) { if (src.isPlayer) this.log('Target is too far away.', 'sys'); return false; }
     var tpm = 1 + (src.tp - 1000) / 2000, sneak = src.buffs.sneak, base = (src.wdmg + this.ea(src)) * w.mod * tpm * rnd(0.9, 1.1) - this.ed(dst) * 0.5;
     if (sneak) { src.buffs.sneak = 0; base *= 2; this.addHate(dst, src, 80); }
     var used = src.tp; src.tp = 0;
@@ -210,7 +229,7 @@
       var key = [c.prop, w.prop].sort().join('+'), nm = ED.chain[key], bonus = Math.round((c.dmg + dmg) * 0.5 + 8 * src.lvl);
       this.hit(src, dst, bonus, 0);
       this.log('SKILLCHAIN: ' + nm + '! ' + bonus + ' bonus damage.', 'chain');
-      this.text(dst, nm, '#ffd060'); this.emit('chain', src, dst, nm, { props: [c.prop, w.prop] });
+      this.text(dst, nm + ' +' + bonus, '#ffd060'); this.emit('chain', src, dst, nm, { props: [c.prop, w.prop] });
       this.chain = null; this.burst = { mon: dst.id, until: this.t + 6, name: nm };
       if (!dst.dead) this.log('Magic burst window open!', 'chain');
     } else { this.chain = { t: this.t, prop: w.prop, dmg: dmg, mon: dst.id }; }
@@ -226,7 +245,7 @@
     if (src.cast) return say('Already casting.');
     if (a.t === 'enemy') {
       if (!dst || dst.dead) return say('No target.');
-      var rng = (a.kind === 'spell') ? 240 : (id === 'steal' ? src.r + dst.r + 14 : 260);
+      var rng = (a.kind === 'spell') ? 240 : (id === 'steal' || id === 'shieldbash' ? src.r + dst.r + 14 : 260);
       if (dist(src, dst) > rng) return say('Target is out of range.');
     }
     return true;
@@ -234,7 +253,7 @@
   G.useAbil = function (src, id, dst) {
     var a = ED.abil[id], lv = src.isPlayer ? this.abilLv(id) : src.lvl;
     if (!lv || !this.canUse(src, id, dst, lv)) return false;
-    if (a.t === 'ally') dst = this.lowest();
+    if (a.t === 'ally') dst = src.selfOnly ? src : this.lowest();
     if (a.cast > 0) { src.cast = { id: id, dst: dst, end: this.t + a.cast, lv: lv, sx: src.x, sy: src.y }; if (src.isPlayer) this.log('You begin casting ' + a.n + '.', 'info'); return true; }
     this.finish(src, id, dst, lv); return true;
   };
@@ -242,17 +261,20 @@
   G.finish = function (src, id, dst, lv) {
     var a = ED.abil[id], self = this, nm = src.isPlayer ? 'You' : src.name;
     src.mp -= a.mp; src.cds[id] = this.t + a.cd; this.emit(id, src, dst, a.n);
-    if (id === 'provoke') {
+    if (id === 'provoke' || id === 'flash') {
       var top = 0; for (var k in dst.hate) top = Math.max(top, dst.hate[k]);
-      dst.hate[src.id] = top + 200; this.log(nm + ' provoke' + (src.isPlayer ? '' : 's') + ' the ' + dst.name + '.', 'ws');
+      var topEh = 0; for (var k2 in dst.hate) topEh = Math.max(topEh, this.eh(dst, +k2));
+      dst.hate[src.id] = Math.max(dst.hate[src.id] || 0, top) + 120; dst.vol = dst.vol || {}; dst.vol[src.id] = Math.max(500, topEh + 100 - dst.hate[src.id]); this.log(nm + ' ' + (id === 'flash' ? (src.isPlayer ? 'flash' : 'flashes') : (src.isPlayer ? 'provoke' : 'provokes')) + ' the ' + dst.name + '!', 'prov'); this.log('The ' + dst.name + ' turns on ' + (src.isPlayer ? 'you' : src.name) + '!', 'prov');
     } else if (id === 'berserk') { src.buffs.berserk = this.t + 30; this.log(nm + ' go' + (src.isPlayer ? '' : 'es') + ' berserk!', 'ws'); this.text(src, 'Berserk', '#f84'); }
+    else if (id === 'shieldbash') { dst.stun = this.t + 3; this.addHate(dst, src, 80); this.log(nm + ' slam' + (src.isPlayer ? '' : 's') + ' a shield into the ' + dst.name + '. It is stunned!', 'ws'); this.text(dst, 'Stun', '#ffe060'); }
+    else if (id === 'sentinel') { src.buffs.sentinel = this.t + 10; this.log(nm + (src.isPlayer ? ' raise' : ' raises') + ' a guard: damage taken is halved for 10s.', 'ws'); this.text(src, 'Sentinel', '#9fd0ff'); }
     else if (id === 'sneak') { src.buffs.sneak = 1; this.log('Your steps fall silent. Next strike is a sneak attack.', 'ws'); }
     else if (id === 'steal') {
       this.addHate(dst, src, 60);
       if (dst.stolen) this.log('The ' + dst.name + ' has nothing left to steal.', 'info');
       else { dst.stolen = true; if (Math.random() < 0.65) { this.sv.tonics++; this.log('You steal a Herb Tonic from the ' + dst.name + '!', 'loot'); } else this.log('You fail to steal anything.', 'info'); }
     } else if (id === 'cure') {
-      var amt = Math.min(dst.mhp - dst.hp, Math.round((20 + 7 * lv) * rnd(0.92, 1.08)));
+      var amt = Math.min(dst.mhp - dst.hp, Math.round((20 + 7 * lv) * rnd(0.92, 1.08) * (src.tid === 'tank' ? 0.6 : 1)));
       dst.hp += amt; this.text(dst, '+' + amt, '#7f7'); this.log(nm + ' cast' + (src.isPlayer ? '' : 's') + ' Cure on ' + (dst.isPlayer ? 'you' : dst.name) + ': +' + amt + ' HP.', 'heal');
       this.mons.forEach(function (m) { if (!m.dead && Object.keys(m.hate).length) self.addHate(m, src, amt * 0.6); });
     } else if (id === 'protect') {
@@ -288,13 +310,14 @@
       else if (dist(p, p.dest) < 5) p.dest = null;
       else { if (p.cast) { p.cast = null; this.log('Casting interrupted by movement.', 'sys'); } p.face = Math.atan2(p.dest.y - p.y, p.dest.x - p.x); this.moveTo(p, p.dest.x, p.dest.y, 0, dt); }
     }
+    if (!p.cast && this.summonQ.length) this.summonQ.length = 0;
     var all = this.party();
     all.forEach(function (e) {
       if (e.hp <= 0) return;
       if (!combat) { e.hp = Math.min(e.mhp, e.hp + e.mhp * 0.025 * dt); e.mp = Math.min(e.mmp, e.mp + e.mmp * 0.025 * dt); if (e.hp > e.mhp - 0.5) e.hp = e.mhp; }
       else e.mp = Math.min(e.mmp, e.mp + 0.4 * dt);
       for (var b in e.buffs) if (typeof e.buffs[b] === 'number' && e.buffs[b] > 1 && e.buffs[b] < t) e.buffs[b] = 0;
-      if (e.cast && t >= e.cast.end) { var c = e.cast; e.cast = null; if (!c.dst || !c.dst.dead || c.id === 'cure') self.finish(e, c.id, c.dst && c.dst.dead && c.id === 'cure' ? self.lowest() : c.dst, c.lv); }
+      if (e.cast && t >= e.cast.end) { var c = e.cast; e.cast = null; if (c.id === 'summon') { self.doSummon(c.tid); return; } if (!c.dst || !c.dst.dead || c.id === 'cure') self.finish(e, c.id, c.dst && c.dst.dead && c.id === 'cure' ? self.lowest() : c.dst, c.lv); }
     });
     /* player auto attack */
     if (p.engaged && p.tgt && !p.tgt.dead && !p.dead) {
@@ -305,6 +328,8 @@
     } else if (p.engaged) p.engaged = false;
     this.trusts.forEach(function (tr) { self.trustAI(tr, dt); });
     this.mons.forEach(function (m) { self.monAI(m, dt); });
+    this.separate();
+    var dfa = Math.atan2(Math.sin(p.face - (this.fa || 0)), Math.cos(p.face - (this.fa || 0))); this.fa = (this.fa || 0) + dfa * Math.min(1, dt * 1.5);
     this.saveT += dt; if (this.saveT > 10) { this.saveT = 0; this.persist(); }
   };
   G.partyTarget = function () {
@@ -319,47 +344,87 @@
     var d = Math.hypot(x - e.x, y - e.y); if (d <= stop) return;
     var s = Math.min(e.spd * dt, d - stop + 0.01); e.x += (x - e.x) / d * s; e.y += (y - e.y) / d * s; this.block(e);
   };
+  /* nobody stands inside anybody else: push overlapping bodies apart (the player gives way least) */
+  G.separate = function () {
+    var p = this.p, list = this.party().concat(this.mons.filter(function (m) { return !m.dead && Math.abs(m.x - p.x) < 700 && Math.abs(m.y - p.y) < 500; }));
+    for (var i = 0; i < list.length; i++) for (var j = i + 1; j < list.length; j++) {
+      var a = list[i], b = list[j], min = ((a.sr || a.r) + (b.sr || b.r)) * 0.95, dx = a.x - b.x, dy = a.y - b.y;
+      if (Math.abs(dx) >= min || Math.abs(dy) >= min) continue;
+      var d = Math.hypot(dx, dy); if (d >= min) continue;
+      if (d < 0.01) { var an = a.id * 2.399 + b.id; dx = Math.cos(an); dy = Math.sin(an); d = 1; }
+      var push = (min - d) * 0.5, ia = a.isPlayer || a.kind === 'boss' ? 0.3 : 1, ib = b.isPlayer || b.kind === 'boss' ? 0.3 : 1, ka = push * ia / (ia + ib), kb = push * ib / (ia + ib);
+      a.x += dx / d * ka; a.y += dy / d * ka; b.x -= dx / d * kb; b.y -= dy / d * kb;
+      [a, b].forEach(function (e) { e.x = Math.max(12, Math.min(ED.W - 12, e.x)); e.y = Math.max(40, Math.min(ED.H - 12, e.y)); });
+    }
+    for (var k = 0; k < list.length; k++) this.block(list[k]);
+  };
+  /* trusts stand in spread-out spots around the target: tank in front, ranged ones in an arc on the party's side */
+  var SLOT = { tank: [-0.6, 0], ranger: [0.85, 150], mage: [-0.4, 165], healer: [0.35, 190] };
+  G.slot = function (e, tg, dt) {
+    var p = this.p, ua = Math.atan2(p.y - tg.y, p.x - tg.x);
+    if (e.ua == null) e.ua = ua; else if (Math.hypot(p.x - tg.x, p.y - tg.y) > 3) e.ua += Math.atan2(Math.sin(ua - e.ua), Math.cos(ua - e.ua)) * Math.min(1, dt * 2.5);
+    var s = SLOT[e.tid] || [0, 150], d = s[1] === 0 ? tg.r + e.r + 4 : s[1], a = e.ua + s[0];
+    return { x: tg.x + Math.cos(a) * d, y: tg.y + Math.sin(a) * d };
+  };
+  G.followSlot = function (e) {
+    var i = Math.max(0, this.trusts.indexOf(e)), o = [[-0.7, 54], [0.7, 54], [-1.7, 74], [1.7, 74]][i % 4], a = (this.fa || 0) + Math.PI + o[0];
+    return { x: this.p.x + Math.cos(a) * o[1], y: this.p.y + Math.sin(a) * o[1] };
+  };
+  /* move to a spot; start only when far (trig) and stop when close, so they do not jitter */
+  G.goTo = function (e, pos, dt, stop, trig) {
+    var d = dist(e, pos); if (d > trig || (e.sm && d > stop)) { this.moveTo(e, pos.x, pos.y, stop, dt); e.sm = dist(e, pos) > stop; } else e.sm = false;
+  };
   G.trustAI = function (e, dt) {
     var p = this.p, tg = this.partyTarget(), t = this.t, id = e.tid;
     if (e.dead) return;
-    e.tgtv = tg;
+    e.tgtv = tg; var mdt = e.cast ? 0 : dt;
     if (id === 'healer') {
       if (!e.cast) {
         var low = this.lowest();
         if (low && low.hp / low.mhp < (tg ? 0.65 : 0.85) && this.canUse(e, 'cure', null, 0, true)) this.useAbil(e, 'cure', null);
         else if (tg && !(p.buffs.protect > t) && this.canUse(e, 'protect', null, 0, true)) this.useAbil(e, 'protect', null);
       }
-      if (tg && dist(e, tg) > 150 || (!tg && dist(e, p) > 70)) this.moveTo(e, (tg || p).x, (tg || p).y, tg ? 130 : 55, e.cast ? 0 : dt);
-      return;
+      this.goTo(e, tg ? this.slot(e, tg, dt) : this.followSlot(e), mdt, 6, tg ? 20 : 34); return;
     }
-    if (!tg) { if (dist(e, p) > 70) this.moveTo(e, p.x, p.y, 55, dt); e.engaged = false; return; }
+    if (!tg) { this.goTo(e, this.followSlot(e), dt, 6, 34); e.engaged = false; return; }
     if (id === 'mage') {
       if (!e.cast) {
         var b = this.burst, burst = b && b.mon === tg.id, w = ED.mons[tg.kind].weak || {};
         var pick = (w.blizzard || 1) > (w.fire || 1) ? 'blizzard' : 'fire';
         if (!(e.mp < ED.abil[pick].mp) && (burst || e.mp > 18) && this.canUse(e, pick, tg, 0, true)) this.useAbil(e, pick, tg);
       }
-      if (dist(e, tg) > 180) this.moveTo(e, tg.x, tg.y, 150, e.cast ? 0 : dt);
+      this.goTo(e, this.slot(e, tg, dt), mdt, 6, 20); return;
+    }
+    var c = this.chain, can = c && c.mon === tg.id && t - c.t > 1.2;
+    if (id === 'ranger') {
+      this.goTo(e, this.slot(e, tg, dt), dt, 6, 20);
+      if (dist(e, tg) <= 200) {
+        e.sw -= dt; if (e.sw <= 0) { e.sw = e.delay; this.swing(e, tg); }
+        if (e.tp >= 1000 && !tg.dead && (can || e.tp >= 2000)) this.useWS(e, 'pierce', tg);
+      }
       return;
     }
-    /* tank */
-    var top = 0; for (var k in tg.hate) top = Math.max(top, tg.hate[k]);
-    if ((tg.hate[e.id] || 0) < top * 0.9 + 1 && this.canUse(e, 'provoke', tg, 0, true)) this.useAbil(e, 'provoke', tg);
-    if (dist(e, tg) > e.r + tg.r + 8) this.moveTo(e, tg.x, tg.y, e.r + tg.r + 4, dt);
-    else {
+    /* tank (Paladin) */
+    var top = 0; for (var k in tg.hate) top = Math.max(top, this.eh(tg, +k));
+    var vtop = 0; if (tg.vol) for (var vk in tg.vol) vtop = Math.max(vtop, tg.vol[vk]);
+    if (this.eh(tg, e.id) < top * 0.9 + 1 && vtop < 60 && this.canUse(e, 'flash', tg, 0, true)) this.useAbil(e, 'flash', tg);
+    if (e.hp < e.mhp * 0.55 && this.canUse(e, 'sentinel', null, 0, true)) this.useAbil(e, 'sentinel', null);
+    if (e.hp < e.mhp * 0.5 && this.canUse(e, 'cure', null, 0, true)) this.useAbil(e, 'cure', null);
+    if (tg.tp >= 800 && ED.mons[tg.kind].tpMove && dist(e, tg) <= e.r + tg.r + 14 && this.canUse(e, 'shieldbash', tg, 0, true)) this.useAbil(e, 'shieldbash', tg);
+    this.goTo(e, this.slot(e, tg, dt), mdt, 4, 12);
+    if (dist(e, tg) <= e.r + tg.r + 8) {
       e.sw -= dt; if (e.sw <= 0) { e.sw = e.delay; this.swing(e, tg); }
-      if (e.tp >= 1000 && !tg.dead) {
-        var c = this.chain, can = c && c.mon === tg.id && t - c.t > 1.2;
-        if (can || e.tp >= 2000) this.useWS(e, 'bash', tg);
-      }
+      if (e.tp >= 1000 && !tg.dead && (can || e.tp >= 2000)) this.useWS(e, 'bash', tg);
     }
   };
   G.monAI = function (m, dt) {
     var t = this.t, d = ED.mons[m.kind], self = this;
     if (m.dead) { if (t >= m.resp) { this.resetMon(m); m.lvl = m.lvl; } return; }
-    if (m.asleep > t) return;
+    if (m.asleep > t || m.stun > t) return;
     var party = this.party(), tgt = null, top = 0;
-    party.forEach(function (e) { var h = m.hate[e.id] || 0; if (h > top) { top = h; tgt = e; } });
+    if (m.vol) Object.keys(m.vol).forEach(function (k) { m.vol[k] = Math.max(0, m.vol[k] - 70 * dt); });
+    party.forEach(function (e) { var h = self.eh(m, e.id); if (h > top) { top = h; tgt = e; } });
+    m.tgt = tgt;
     Object.keys(m.hate).forEach(function (k) { if (!party.some(function (e) { return e.id == k; })) delete m.hate[k]; });
     if (!tgt) {
       if (m.hp < m.mhp) m.hp = Math.min(m.mhp, m.hp + m.mhp * 0.05 * dt);

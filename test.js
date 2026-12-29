@@ -4,7 +4,7 @@ function mkGame(main, sub, lv, party) {
   var g = new C.Game(null);
   Object.keys(g.sv.jobs).forEach(function (j) { g.sv.jobs[j].lv = lv; });
   g.sv.main = main; g.sv.sub = sub; g.recalc(true);
-  if (party) party.forEach(function (id) { g.summon(id); });
+  if (party) party.forEach(function (id) { g.summon(id, true); });
   return g;
 }
 function fight(g, kind, maxT) {
@@ -27,11 +27,12 @@ function fight(g, kind, maxT) {
       if (p.hp < p.mhp * 0.4 && g.sv.tonics > 0) g.useTonic();
     }
     g.step(0.1, { dx: dx, dy: 0 });
+    var all = g.party().concat(m.dead ? [] : [m]); for (var a = 0; a < all.length; a++) for (var b = a + 1; b < all.length; b++) { total++; if (Math.hypot(all[a].x - all[b].x, all[a].y - all[b].y) < 0.6 * (all[a].r + all[b].r)) deep++; }
     if (p.dead || g.p.hp <= 0 || m.dead) break;
   }
   return { win: m.dead, t: Math.round(g.t), php: Math.round(p.hp) };
 }
-var results = {};
+var results = {}, total = 0, deep = 0;
 function run(name, main, sub, lv, party, kind) {
   var wins = 0, n = 6, ts = [];
   for (var i = 0; i < n; i++) {
@@ -49,6 +50,34 @@ run('Lv10 WAR/WHM solo vs boss', 'WAR', 'WHM', 10, null, 'boss');
 run('Lv10 WAR/THF solo vs boss', 'WAR', 'THF', 10, null, 'boss');
 run('Lv10 BLM/WHM solo vs boss', 'BLM', 'WHM', 10, null, 'boss');
 run('Lv10 THF/WAR solo vs boss', 'THF', 'WAR', 10, null, 'boss');
-run('Lv10 WAR/WHM + 3 trusts vs boss', 'WAR', 'WHM', 10, ['tank', 'healer', 'mage'], 'boss');
-run('Lv10 THF/WAR + 3 trusts vs boss', 'THF', 'WAR', 10, ['tank', 'healer', 'mage'], 'boss');
-run('Lv10 BLM/WHM + 3 trusts vs boss', 'BLM', 'WHM', 10, ['tank', 'healer', 'mage'], 'boss');
+var P4 = ['tank', 'healer', 'mage', 'ranger'], solo = 0, wins3 = {};
+[['WAR', 'WHM'], ['THF', 'WAR'], ['BLM', 'WHM']].forEach(function (j) {
+  for (var skip = 0; skip < 4; skip++) { var party = P4.filter(function (x, i) { return i !== skip; }); wins3[j[0] + '+' + party.join(',')] = run('Lv10 ' + j[0] + '/' + j[1] + ' + ' + party.join(','), j[0], j[1], 10, party, 'boss'); }
+});
+/* Provoke / Flash: the user jumps to the top of the monster's hate list at once, and the monster turns on them */
+(function () {
+  var g = mkGame('WAR', 'WHM', 10, ['tank']), m = g.mons.filter(function (x) { return x.kind === 'gnasher'; })[0], tank = g.trusts[0], p = g.p;
+  g.log = function () { }; p.x = m.x - 20; p.y = m.y; tank.x = m.x + 20; tank.y = m.y; p.tgt = m;
+  g.addHate(m, p, 50); g.addHate(m, tank, 900);
+  g.step(0.1, { dx: 0, dy: 0 }); assert.strictEqual(m.tgt, tank, 'tank should hold the monster first');
+  assert(g.useAbil(p, 'provoke', m), 'player provoke should work'); g.step(0.1, { dx: 0, dy: 0 });
+  assert(g.eh(m, p.id) > g.eh(m, tank.id), 'player is top after Provoke'); assert.strictEqual(m.tgt, p, 'monster turns on the player');
+  for (var i = 0; i < 100; i++) g.step(0.1, { dx: 0, dy: 0 });
+  assert(m.hate[p.id] > 0 && (m.vol[p.id] || 0) < 1, 'burst has decayed, lasting enmity stays');
+  tank.cds = {}; tank.mp = tank.mmp; assert(g.useAbil(tank, 'flash', m), 'tank flash should work'); g.step(0.1, { dx: 0, dy: 0 });
+  assert.strictEqual(m.tgt, tank, 'monster turns on the Paladin after Flash'); console.log('provoke test OK');
+})();
+/* summoning a Trust is a 5 second cast; moving cancels it */
+(function () {
+  var g = mkGame('WAR', 'WHM', 5, null); g.log = function () { }; g.summon('tank'); assert(g.p.cast && g.p.cast.id === 'summon', 'summon starts a cast');
+  for (var i = 0; i < 48; i++) g.step(0.1, { dx: 0, dy: 0 }); assert.strictEqual(g.trusts.length, 0, 'not there before 5s');
+  for (i = 0; i < 4; i++) g.step(0.1, { dx: 0, dy: 0 }); assert.strictEqual(g.trusts.length, 1, 'arrives after 5s');
+  g.summon('mage'); g.step(0.1, { dx: 1, dy: 0 }); assert(!g.p.cast && g.trusts.length === 1, 'moving cancels the summon');
+  console.log('summon test OK');
+})();
+console.log('bodies closer than 60% of their radii: ' + deep + ' of ' + total + ' checks');
+var assert = require('assert');
+assert(deep / total < 0.01, 'too much overlap');
+assert(wins3['WAR+tank,healer,mage'] === 6, 'tank+healer+mage should beat the boss');
+assert(wins3['WAR+tank,healer,ranger'] >= 3 && wins3['WAR+tank,mage,ranger'] >= 0, 'sanity');
+console.log('test.js OK');

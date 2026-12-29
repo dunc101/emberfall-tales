@@ -29,6 +29,15 @@ Characters are LPC pixel sprites with 4-direction walk cycles, a sword/mace/dagg
 ## Skill bars
 Every hotbar skill has a bar. It fills as the skill recharges and shows the seconds left. Green border means ready. A blue tint means not enough MP. Weapon skills show a TP bar that turns gold and says READY at 1000 TP.
 
+## Engaging
+Press F or the Engage button (Skills window; it turns into a glowing Disengage button). Your character draws their weapon (blade and shield, staff glow, or bow) and stands ready. Your name tag turns red-orange with crossed swords, the monster gets a red lock-on ring and arrow, and a banner says Engaged / Disengaged. Disengage, or kill the target, and the weapon is put away. Trusts do the same when they join a fight.
+
+## XP, levels, enmity
+A purple XP bar sits under your name in the Party window (numbers show XP to the next level). A "+XP" number floats when a monster dies. On level up you flash gold, a pillar of light rises with a ring burst, a LEVEL UP! banner shows, HP and MP refill, and the log lists your stat gains. Provoke and Flash (Paladin) give a big burst of enmity that fades plus a small lasting part, so the user jumps to the top of the monster's list at once. The Target window shows who holds enmity.
+
+## Skill tooltips
+Hover any hotbar skill, a skill in the Menu (C), or a Trust: a panel shows the type, a short blurb, cost, cast, recast, range, enmity and numbers. Locked skills say "Learn at Lv X"; sub job skills are marked.
+
 ## Seeing skills
 Every ability, spell and weapon skill (yours and your Trusts') shows its name over the caster, a floating number, and a pixel effect on the target. Spells show a cast bar and a glowing ring at the caster's feet.
 Fire: orange fireball and burst. Blizzard: blue ice shards. Cure: green rising sparkles. Protect: shield ring on the party. Sleep: floating Z. Provoke: red pulse. Steal: gold sparkle. Weapon skill: white slash arc. Skillchain: big colored flash and the chain name. Magic burst: extra purple ring.
@@ -47,7 +56,12 @@ Your sub job runs at half the sub job's level and lends its abilities up to that
 | Thief | Sneak Attack | Steal (3) | Dagger Flurry, Shade Slash (4) |
 
 ## Trusts
-Click a name in the Trusts box to summon or dismiss: **Orsa Wallbreaker** (tank), **Lissel Dawnhand** (healer), **Corvin Ashe** (mage). They match your main job level, follow you, fight what you fight, and do not take XP. They vanish if you are defeated.
+Click a Trust button in the Party window to summon or dismiss. Summoning is a magic cast: it takes **5 seconds per Trust**, you must stand still (moving cancels it), and a cast bar and golden light show it. You can queue the next one while casting. Pick any 3 of 4:
+- **Orsa Wallbreaker - Paladin** (tank): holds the monster's attention. Uses Flash (enmity), Shield Bash (stun), Sentinel (half damage) and a small Cure.
+- **Lissel Dawnhand - White Mage** (healer): Cure and Protect.
+- **Corvin Ashe - Black Mage** (mage): Fire and Blizzard, and magic bursts.
+- **Rook Ashgrove - Ranger** (damage): shoots arrows from a distance, uses Piercing Shot.
+Hover a Trust button or row to read what each does. Trusts match your main job level and level up with you. They spread out around the target (tank in front, ranged ones behind) and never stand on top of each other or you.
 
 ## World
 West: Home Camp. Cinder Hares (Lv 1-3) nearby. Thornback Gnashers (Lv 3-6) in the middle. In the scorched ground to the east waits **Cinderlord Orrath** (Lv 10, boss). Solo, he wins. With all three Trusts, a Lv 10 player wins. Losing sends you back to camp.
@@ -56,4 +70,4 @@ West: Home Camp. Cinder Hares (Lv 1-3) nearby. Thornback Gnashers (Lv 3-6) in th
 Herb Tonics, Hare Pelt Vest, Gnasher Fang Blade, Thornback Charm, Warden Plate, Orrath Ember Ring. Better gear equips itself.
 
 ## Files
-`index.html`, `style.css`, `data.js` (jobs, monsters, items), `core.js` (engine, no DOM), `sprites.js` (sprite sheets, terrain, monsters), `render2d.js` (drawing and effects), `audio.js` (sound), `game.js` (input, panels, HUD), `assets/` (LPC layers), `tools/` (one-time asset gatherer), `CREDITS.md` (art licenses: CC-BY-SA 3.0 / GPL 3.0). `tracks.js` (the music), `test.js` (balance check, `node test.js`), `test-music.js` (music check), `MUSIC.md`.
+`index.html`, `style.css`, `data.js` (jobs, monsters, items), `core.js` (engine, no DOM), `sprites.js` (sprite sheets, terrain, monsters), `render2d.js` (drawing and effects), `audio.js` (sound), `game.js` (input, panels, HUD), `assets/` (LPC layers), `tools/` (one-time asset gatherer), `CREDITS.md` (art licenses: CC-BY-SA 3.0 / GPL 3.0). `tracks.js` (the music), `test.js` (balance, spacing, enmity and summon checks: `node test.js`), `test-music.js` (music check), `MUSIC.md`, `tools/` (one-off patch and asset scripts, `strip.html` sprite contact sheet).

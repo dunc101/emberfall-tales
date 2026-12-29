@@ -1,0 +1,14 @@
+﻿<!DOCTYPE html><html><head><base href="../"></head><body style="margin:0;background:#2f6a3a">
+<canvas id="c" width="1000" height="700"></canvas>
+<script src="data.js"></script><script src="core.js"></script><script src="assets/manifest.js"></script><script src="sprites.js"></script>
+<script>
+/* contact sheet of one character: tools/strip.html?who=ranger&rows=walk:3,walkw:3,shoot:9 ; each row = 4 directions (up, left, down, right) */
+var q = location.search, who = (q.match(/who=(\w+)/) || [0, 'ranger'])[1], rows = ((q.match(/rows=([\w:,]+)/) || [0, 'walk:3,shoot:9'])[1]).split(',');
+SP.load(function () {
+  var c = document.getElementById('c'), x = c.getContext('2d'); x.imageSmoothingEnabled = false; var sh = SP.sheets[who], Z = 2, S = 96;
+  rows.forEach(function (r, ri) { var p = r.split(':'), an = sh[p[0]]; if (!an) return; var F = an.F, s = Math.min(F, S), o = (F - s) / 2;
+    for (var d = 0; d < 4; d++) { var dx = 10 + d * 200 + (S - s) * Z / 2; x.drawImage(an.c, +p[1] * F + o, (p[0] === 'hurt' ? 0 : d) * F + o, s, s, dx, 8 + ri * 200, s * Z, s * Z); }
+    x.fillStyle = '#fff'; x.font = '12px sans-serif'; x.fillText(r, 830, 100 + ri * 200); });
+  document.title = 'STRIP READY';
+});
+</script></body></html>

@@ -27,7 +27,7 @@
     if (['arrowup', 'arrowdown', 'arrowleft', 'arrowright'].indexOf(k) >= 0) e.preventDefault();
   });
   window.addEventListener('keyup', function (e) { keys[e.key.toLowerCase()] = false; });
-  window.addEventListener('blur', function () { keys = {}; });
+  window.addEventListener('blur', function () { keys = {}; hideTip(); });
   /* sound: audio may only start after a user gesture */
   ['mousedown', 'keydown'].forEach(function (ev) { window.addEventListener(ev, function () { Snd.start(); }, true); });
   document.addEventListener('click', function (e) { if (e.target.tagName === 'BUTTON') Snd.play('click'); });
@@ -84,44 +84,96 @@
   $('menubtn').onclick = function () { toggleMenu(); }; $('menuclose').onclick = function () { toggleMenu(false); };
   window.addEventListener('resize', function () { layout(); clampWins(); });
 
+  /* ---------- skill tooltips ---------- */
+  var tipEl = $('tip'), tipKey = null, ELC = { fire: '#ff9a50', blizzard: '#8fd8ff', cure: '#7fffa0', protect: '#9fe0ff', sleep: '#c0b0ff' };
+  function showTip(key, fn, ev) {
+    if (tipKey !== key) { tipEl.innerHTML = fn(); tipKey = key; }
+    tipEl.style.display = 'block'; var w = tipEl.offsetWidth, h = tipEl.offsetHeight, x = ev.clientX + 16, y = ev.clientY + 18;
+    if (x + w > window.innerWidth - 6) x = ev.clientX - w - 12; if (y + h > window.innerHeight - 6) y = ev.clientY - h - 14;
+    tipEl.style.left = Math.max(4, x) + 'px'; tipEl.style.top = Math.max(4, y) + 'px';
+  }
+  function hideTip() { tipEl.style.display = 'none'; tipKey = null; }
+  function bindTip(el, key, fn) { el.addEventListener('mouseenter', function (e) { showTip(key, fn, e); }); el.addEventListener('mousemove', function (e) { showTip(key, fn, e); }); el.addEventListener('mouseleave', hideTip); }
+  function row(l, v) { return '<div class="tt-l"><span>' + l + '</span><b>' + v + '</b></div>'; }
+  function skillTip(kind, id) {
+    var p = g.p, h, lines = '', locked = false, subTag = '', need = 0, col = '#e6ecff', tag, name, blurb, lv;
+    if (kind === 'ws') {
+      var w = ED.ws[id]; name = w.n; tag = 'Weapon Skill'; blurb = w.blurb; need = w.lvl; locked = g.main().lv < w.lvl; lv = g.main().lv;
+      var base = Math.round((p.wdmg + g.ea(p)) * w.mod), combos = Object.keys(ED.chain).filter(function (k) { return k.split('+').indexOf(w.prop) >= 0; }).slice(0, 3).map(function (k) { return ED.chain[k]; });
+      lines = row('Cost', '1000+ TP (all of it is used)') + row('Range', 'Melee') + row('Damage', 'about ' + base + ' at 1000 TP') + row('TP scaling', 'x1.0 at 1000, x1.5 at 2000, x2.0 at 3000') + row('Skillchain property', w.prop) + row('Can chain into', combos.join(', ')) + row('Enmity', 'Medium');
+    } else {
+      var a = ED.abil[id]; name = a.n; tag = a.ty || 'Ability'; blurb = a.blurb; need = a.lvl; col = ELC[id] || (ED.jobs[a.job] ? ED.jobs[a.job].col : '#e6ecff');
+      var main = a.job === g.sv.main, sub = a.job === g.sv.sub; locked = !g.abilLv(id); lv = locked ? a.lvl : g.abilLv(id);
+      if (sub) subTag = '<div class="tt-sub">Sub job skill: ' + ED.jobName(a.job) + ' at half level</div>';
+      var fx = a.fx; if (fx === 'heal') fx = 'Heals about ' + Math.round(20 + 7 * lv) + ' HP'; else if (fx === 'nuke') fx = 'About ' + Math.round((12 + 3.5 * lv) * (id === 'blizzard' ? 0.85 : 1)) + ' damage (x1.5 vs weak, x1.7 on a burst)';
+      lines = row('Cost', a.mp ? a.mp + ' MP' : 'None') + row('Cast time', a.cast ? a.cast + 's' : 'Instant') + row('Recast', a.cd + 's') + row('Range', a.rng) + row('Enmity', a.enm) + (fx ? row('Effect', fx) : '');
+    }
+    if (locked) { var j = kind === 'ws' ? g.sv.main : (ED.abil[id].job); var sj = ED.abil[id] && ED.abil[id].job === g.sv.sub; h = '<div class="tt-lock">Learn at Lv ' + need + (sj ? ' of your sub job (your main level must be ' + need * 2 + ')' : '') + '</div>'; } else h = '';
+    return '<div class="tt-h"><b style="color:' + col + '">' + name + '</b><span>' + tag + '</span></div><div class="tt-b' + (locked ? ' tt-lock' : '') + '">' + blurb + '</div>' + subTag + h + lines;
+  }
+  function trustTip(tid) {
+    var d = g.tdef(tid), list = d.skills.map(function (k) { var o = ED.abil[k] || ED.ws[k]; return row(o.n, (ED.abil[k] ? '' : 'WS: ') + o.blurb.replace(/\.$/, '')); }).join('');
+    return '<div class="tt-h"><b>' + d.n + '</b><span>' + ED.jobName(d.job) + ' - ' + d.role + '</span></div><div class="tt-b">' + d.tip + '</div>' + list + row('Summon time', '5 seconds (stand still)');
+  }
+  $('party').addEventListener('mousemove', function (e) { var r = e.target.closest ? e.target.closest('.pm') : null, tid = r && r.dataset.tid; if (!tid) hideTip(); else showTip('t:' + tid, function () { return trustTip(tid); }, e); });
+  $('party').addEventListener('mouseleave', hideTip);
+  var skSig = ''; function renderSkillListNow() { skSig = ''; renderSkillList(); }
+  function renderSkillList() {
+    var sig = g.sv.main + g.sv.sub + g.main().lv + g.subLv(); if (sig === skSig) return; skSig = sig; var out = '';
+    function item(kind, id, name, lvNeed, sub, ok) { return '<span class="sk' + (ok ? '' : ' locked') + (sub ? ' sub' : '') + '" data-kind="' + kind + '" data-id="' + id + '">' + name + ' <i>' + (ok ? '' : 'Lv ' + lvNeed) + '</i></span>'; }
+    ED.jobs[g.sv.main].ws.forEach(function (k) { out += item('ws', k, ED.ws[k].n, ED.ws[k].lvl, false, g.main().lv >= ED.ws[k].lvl); });
+    Object.keys(ED.abil).forEach(function (k) { var a = ED.abil[k]; if (a.job === g.sv.main) out += item('abil', k, a.n, a.lvl, false, !!g.abilLv(k)); else if (a.job === g.sv.sub) out += item('abil', k, a.n, a.lvl, true, !!g.abilLv(k)); });
+    $('skilllist').innerHTML = out;
+  }
+  $('skilllist').addEventListener('mousemove', function (e) { var t = e.target.closest ? e.target.closest('.sk') : null; if (!t) hideTip(); else showTip('sk:' + t.dataset.kind + t.dataset.id + skSig, function () { return skillTip(t.dataset.kind, t.dataset.id); }, e); });
+  $('skilllist').addEventListener('mouseleave', hideTip);
+
   /* ---------- panels ---------- */
   var jobOpts = Object.keys(ED.jobs).map(function (j) { return '<option value="' + j + '">' + ED.jobs[j].n + '</option>'; }).join('');
   $('mainsel').innerHTML = jobOpts; $('subsel').innerHTML = jobOpts;
   $('mainsel').value = g.sv.main; $('subsel').value = g.sv.sub;
   $('jobbtn').onclick = function () { g.changeJob($('mainsel').value, $('subsel').value); };
   ED.trusts.forEach(function (t) {
-    var b = document.createElement('button'); b.textContent = t.role; b.title = 'Summon / dismiss ' + t.n; b.dataset.id = t.id;
+    var b = document.createElement('button'); b.textContent = t.n.split(' ')[0] + ' - ' + ED.jobName(t.job);  b.dataset.id = t.id; bindTip(b, 't:' + t.id, function () { return trustTip(t.id); });
     b.onclick = function () { g.summon(t.id); }; $('trusts').appendChild(b);
   });
 
   function buildHotbar() {
     var s = g.sv.main + g.sv.sub + g.main().lv + g.subLv(); if (s === sig) return; sig = s;
-    hot = []; var bar = $('hotbar'); bar.innerHTML = '';
+    hideTip(); hot = []; var bar = $('hotbar'); bar.innerHTML = '';
     /* st() returns { f: fill 0..1, txt: label, ready, short } each frame */
-    function add(label, sub, fn, st) {
+    function add(label, sub, fn, st, tkind, tid) {
       var n = hot.length + 1, b = document.createElement('div'); b.className = 'hb';
       b.innerHTML = '<b>' + n + ' ' + label + '</b><small>' + sub + '</small><span class="cdn"></span><div class="cdbar"><i></i></div>';
-      b.onclick = fn; b.title = sub; bar.appendChild(b); hot.push({ fn: fn, el: b, st: st, bar: b.querySelector('.cdbar i'), num: b.querySelector('.cdn') });
+      b.onclick = fn; bindTip(b, 'hb:' + tid, function () { return skillTip(tkind, tid); }); bar.appendChild(b); hot.push({ fn: fn, el: b, st: st, bar: b.querySelector('.cdbar i'), num: b.querySelector('.cdn') });
     }
-    g.availWS().forEach(function (id) { add(ED.ws[id].n, 'WS [' + ED.ws[id].prop + '] needs 1000 TP', function () { g.useWS(g.p, id, g.p.tgt); }, function () { var tp = g.p.tp; return { f: Math.min(1, tp / 1000), txt: tp >= 1000 ? 'READY' : 'TP ' + Math.floor(tp), ready: tp >= 1000, tp: true }; }); });
+    g.availWS().forEach(function (id) { add(ED.ws[id].n, 'WS [' + ED.ws[id].prop + '] needs 1000 TP', function () { g.useWS(g.p, id, g.p.tgt); }, function () { var tp = g.p.tp; return { f: Math.min(1, tp / 1000), txt: tp >= 1000 ? 'READY' : 'TP ' + Math.floor(tp), ready: tp >= 1000, tp: true }; }, 'ws', id); });
     g.availAbils().forEach(function (id) {
       var a = ED.abil[id];
-      add(a.n, (a.mp ? a.mp + ' MP, ' : '') + a.cd + 's recast', function () { g.useAbil(g.p, id, g.p.tgt); }, function () { var c = (g.p.cds[id] || 0) - g.t, cd = c > 0; return { f: cd ? 1 - c / a.cd : 1, txt: cd ? Math.ceil(c) + 's' : '', ready: !cd, short: g.p.mp < a.mp }; });
+      add(a.n, (a.mp ? a.mp + ' MP, ' : '') + a.cd + 's recast', function () { g.useAbil(g.p, id, g.p.tgt); }, function () { var c = (g.p.cds[id] || 0) - g.t, cd = c > 0; return { f: cd ? 1 - c / a.cd : 1, txt: cd ? Math.ceil(c) + 's' : '', ready: !cd, short: g.p.mp < a.mp }; }, 'abil', id);
     });
   }
   function bar(cls, pct) { return '<div class="bar ' + cls + '"><i style="width:' + Math.max(0, Math.min(100, pct)) + '%"></i></div>'; }
+  var disp = {}, lastDt = 0.016, prevEng = false;
+  /* bars fall at once and fill up smoothly (level-up refill) */
+  function smooth(id, k, v) { var d = disp[id] || (disp[id] = {}); if (d[k] == null || v < d[k]) d[k] = v; else d[k] += (v - d[k]) * Math.min(1, lastDt * 3.2); return d[k]; }
+  function xpRow() {
+    var j = g.main(), need = ED.xpNeed(j.lv), max = j.lv >= ED.maxLv;
+    return '<div class="bar xp" title="' + (max ? 'Max level' : 'Experience ' + j.xp + ' / ' + need) + '"><i style="width:' + (max ? 100 : Math.min(100, j.xp / need * 100)) + '%"></i></div><div class="xpt">' + (max ? 'XP: MAX LEVEL' : 'XP ' + j.xp + ' / ' + need + '  to level ' + (j.lv + 1)) + '</div>';
+  }
   function updatePanels() {
-    buildHotbar();
+    buildHotbar(); if (menuOpen()) renderSkillList();
     var html = '';
     g.party().forEach(function (e) {
-      var sp = e.isPlayer ? ED.jobs[g.sv.main].n.split(' ').map(function (w) { return w[0]; }).join('') + g.main().lv + '/' + g.sv.sub + g.subLv() : e.name.split(' ')[0];
-      html += '<div class="pm"><div class="nm"><span>' + (e.isPlayer ? 'You ' : e.name + ' ') + '<span class="sub">' + sp + '</span></span><span>' + Math.ceil(e.hp) + '/' + e.mhp + '</span></div>' + bar('hp', e.hp / e.mhp * 100) + (e.mmp ? bar('mp', e.mp / e.mmp * 100) : '') + bar('tp', e.tp / 30) + '</div>';
+      var hp = smooth(e.id, 'hp', e.hp), mp = smooth(e.id, 'mp', e.mp), eng = e.isPlayer ? e.engaged : !!e.tgtv;
+      var sp = e.isPlayer ? ED.jobs[g.sv.main].n.split(' ').map(function (w) { return w[0]; }).join('') + g.main().lv + '/' + g.sv.sub + g.subLv() : (e.job || '') + ' ' + e.lvl;
+      html += '<div class="pm' + (eng ? ' eng' : '') + '" data-tid="' + (e.tid || '') + '"><div class="nm"><span>' + (e.isPlayer ? 'You ' : e.name + ' ') + '<span class="sub">' + sp + '</span>' + (eng ? ' <span class="engtag">&#9876; Engaged</span>' : '') + '</span><span>' + Math.ceil(e.hp) + '/' + e.mhp + '</span></div>' + bar('hp', hp / e.mhp * 100) + (e.mmp ? bar('mp', mp / e.mmp * 100) : '') + bar('tp', e.tp / 30) + (e.isPlayer ? xpRow() : '') + '</div>';
     });
     $('party').innerHTML = html;
     var t = g.p.tgt;
     if (t && !t.dead) { $('tname').textContent = t.name + ' (Lv ' + t.lvl + ')' + (g.p.engaged ? ' - ENGAGED' : ''); $('thp').style.width = (t.hp / t.mhp * 100) + '%'; $('tinfo').textContent = (t.asleep > g.t ? 'Asleep. ' : '') + 'Enmity on you: ' + enmity(t); }
     else { $('tname').textContent = 'No target'; $('thp').style.width = 0; $('tinfo').textContent = 'Click a monster or press Tab.'; }
-    $('engbtn').textContent = g.p.engaged ? 'Disengage (F)' : 'Engage (F)';
+    $('engbtn').textContent = g.p.engaged ? 'Disengage (F)' : 'Engage (F)'; $('engbtn').classList.toggle('on', !!g.p.engaged);
     var tids = g.trusts.map(function (x) { return x.tid; });
     [].forEach.call($('trusts').children, function (b) { b.className = tids.indexOf(b.dataset.id) >= 0 ? 'on' : ''; });
     var camp = g.inCamp(); $('campstate').textContent = camp ? '(at camp: you can change)' : '(walk to the camp ring to change)'; $('jobbtn').disabled = !camp;
@@ -130,8 +182,11 @@
     hot.forEach(function (h) { var c = h.st(); h.el.classList.toggle('off', !c.ready); h.el.classList.toggle('ready', !!c.ready); h.el.classList.toggle('nomp', !!c.short); h.el.classList.toggle('tpb', !!c.tp); h.bar.style.width = Math.round(c.f * 100) + '%'; h.num.textContent = c.short && c.ready ? 'no MP' : c.txt; });
   }
   function enmity(m) {
-    var top = 0, mine = m.hate[g.p.id] || 0, k; for (k in m.hate) top = Math.max(top, m.hate[k]);
-    return !top ? 'none' : (mine >= top ? 'TOP (it hunts you)' : Math.round(mine / top * 100) + '% of top');
+    var top = 0, holder = null, mine = g.eh(m, g.p.id);
+    g.party().forEach(function (e) { var h = g.eh(m, e.id); if (h > top) { top = h; holder = e; } });
+    if (!top) return 'none';
+    if (holder === g.p) return 'TOP (it hunts you)';
+    return Math.round(mine / top * 100) + '% of top (' + holder.name.split(' ')[0] + ' has it)';
   }
   /* music follows the situation: field / camp / battle / boss; a fanfare plays after a win */
   var won = false, mCur = 'field', mCand = 'field', mT = 0;
@@ -150,15 +205,16 @@
   }
   function renderLog() {
     var n = g.logN - rendered; if (n <= 0) return; var el = $('log'), arr = g.logs.slice(-Math.min(n, g.logs.length));
-    arr.forEach(function (l) { if (l.type === 'win' && /defeated/.test(l.msg)) won = true; else if (/black out/.test(l.msg)) won = false; if (l.type === 'level' && /LEVEL UP/.test(l.msg)) Snd.play('level'); else if (l.type === 'win' && /defeated/.test(l.msg)) Snd.play('death'); var d = document.createElement('div'); d.className = l.type; d.textContent = '[' + Math.floor(l.t) + 's] ' + l.msg; el.appendChild(d); });
+    arr.forEach(function (l) { if (l.type === 'win' && /defeated/.test(l.msg)) won = true; else if (/black out/.test(l.msg)) won = false; if (l.type === 'win' && /defeated/.test(l.msg)) Snd.play('death'); var d = document.createElement('div'); d.className = 'l-' + l.type; d.textContent = '[' + Math.floor(l.t) + 's] ' + l.msg; el.appendChild(d); });
     rendered = g.logN; while (el.children.length > 250) el.removeChild(el.firstChild); el.scrollTop = el.scrollHeight;
   }
 
   /* ---------- HUD overlay: names, bars, numbers, banners ---------- */
-  var BCOL = { ws: '#ffffff', chain: '#ffb040', burst: '#e0a0ff', monmove: '#ff7040', fire: '#ff9040', blizzard: '#90d8ff', cure: '#70ff90', protect: '#80d8ff', sleep: '#b0a0ff', provoke: '#ff6060', berserk: '#ff6040', sneak: '#c0c0d0', steal: '#ffd040' };
+  var BCOL = { ws: '#ffffff', chain: '#ffb040', burst: '#e0a0ff', monmove: '#ff7040', fire: '#ff9040', blizzard: '#90d8ff', cure: '#70ff90', protect: '#80d8ff', sleep: '#b0a0ff', summonstart: '#ffd890', summon: '#ffe8a8', provoke: '#ff6060', berserk: '#ff6040', sneak: '#c0c0d0', steal: '#ffd040' };
   function handleEvents() {
     g.ev.forEach(function (e) {
       try { R3.event(e); } catch (x) { }
+      if (e.k === 'levelup') { if (e.s.isPlayer) { Snd.play('level'); Snd.duck(2.6); banners.push({ e: e.s, txt: 'LEVEL UP!', col: '#ffe060', big: 2, t: g.t, h: 3.9, life: 2.6 }); banners.push({ e: e.s, txt: 'Lv ' + e.x.lv, col: '#fff4b0', big: 1.5, t: g.t + 0.5, h: 3.1, life: 2.2 }); } return; }
       Snd.play(e.k);
       if (e.k === 'hit' || e.k === 'miss' || !e.name) return;
       if (e.k === 'chain') banners.push({ e: e.d, txt: 'Skillchain: ' + e.name, col: BCOL.chain, big: true, t: g.t, h: 3.4 });
@@ -172,9 +228,11 @@
     var w = Math.max(30, e.r * 2.4), x = o.x, y = o.y;
     ox.fillStyle = '#000'; ox.fillRect(x - w / 2, y, w, 5); ox.fillStyle = e.team === 'm' ? '#d44' : '#4c4'; ox.fillRect(x - w / 2, y, w * Math.max(0, e.hp / e.mhp), 5);
     ox.fillStyle = '#fff'; ox.font = '11px sans-serif'; ox.textAlign = 'center'; ox.shadowColor = '#000'; ox.shadowBlur = 3;
-    ox.fillText(e.isPlayer ? 'You' : e.name.split(' ')[0] + (e.team === 'm' ? ' L' + e.lvl : ''), x, y - 4);
+    var nm = e.isPlayer ? 'You' : e.name.split(' ')[0] + (e.team === 'm' ? ' L' + e.lvl : ''), eng = e.team !== 'm' && (e.isPlayer ? e.engaged : !!e.tgtv);
+    if (eng) { var wd = ox.measureText(nm).width, ix = x - wd / 2 - 6; ox.fillStyle = '#ff9a60'; ox.fillText(nm, x + 8, y - 4); ox.shadowBlur = 0; ox.strokeStyle = '#ffb080'; ox.lineWidth = 2; ox.beginPath(); ox.moveTo(ix - 5, y - 1); ox.lineTo(ix + 3, y - 10); ox.moveTo(ix + 3, y - 1); ox.lineTo(ix - 5, y - 10); ox.stroke(); ox.shadowBlur = 3; }
+    else ox.fillText(nm, x, y - 4);
     if (e.asleep > g.t) ox.fillText('asleep', x, y + 17);
-    if (e.cast) { var pr = 1 - (e.cast.end - g.t) / ED.abil[e.cast.id].cast; ox.shadowBlur = 0; ox.fillStyle = '#000'; ox.fillRect(x - 24, y + 8, 48, 6); ox.fillStyle = BCOL[e.cast.id] || '#6af'; ox.fillRect(x - 24, y + 8, 48 * Math.max(0, Math.min(1, pr)), 6); ox.fillStyle = '#fff'; ox.shadowBlur = 3; ox.fillText(ED.abil[e.cast.id].n, x, y + 24); }
+    if (e.cast) { var pr = 1 - (e.cast.end - g.t) / ED.abil[e.cast.id].cast; ox.shadowBlur = 0; ox.fillStyle = '#000'; ox.fillRect(x - 24, y + 8, 48, 6); ox.fillStyle = BCOL[e.cast.id] || '#6af'; ox.fillRect(x - 24, y + 8, 48 * Math.max(0, Math.min(1, pr)), 6); ox.fillStyle = '#fff'; ox.shadowBlur = 3; ox.fillText(e.cast.label || ED.abil[e.cast.id].n, x, y + 24); }
     ox.shadowBlur = 0; ox.textAlign = 'left';
   }
   function hud() {
@@ -182,10 +240,10 @@
     g.mons.forEach(function (m) { if (!m.dead && Math.hypot(m.x - g.p.x, m.y - g.p.y) < 900) label(m); }); g.trusts.forEach(label); label(g.p);
     ox.textAlign = 'center'; ox.shadowColor = '#000'; ox.shadowBlur = 4;
     g.fx.forEach(function (f) { var age = g.t - f.t, o = R3.project(f.x / S, 2.3 + age * 1.4, f.y / S); if (!o.vis) return; ox.globalAlpha = Math.max(0, 1 - age / 1.1); ox.fillStyle = f.col; ox.font = 'bold 18px sans-serif'; ox.fillText(f.txt, o.x, o.y); });
-    banners = banners.filter(function (b) { return g.t - b.t < 1.8; });
+    banners = banners.filter(function (b) { return g.t - b.t < (b.life || 1.8); });
     banners.forEach(function (b) {
-      var age = g.t - b.t, o = R3.project(b.e.x / S, b.h + age * 0.6, b.e.y / S); if (!o.vis) return;
-      ox.globalAlpha = age < 1.2 ? 1 : Math.max(0, 1 - (age - 1.2) / 0.6); ox.font = (b.big ? 'bold 26px' : 'bold 17px') + ' sans-serif'; ox.lineWidth = 4; ox.strokeStyle = '#000'; ox.strokeText(b.txt, o.x, o.y); ox.fillStyle = b.col; ox.fillText(b.txt, o.x, o.y);
+      var age = g.t - b.t, life = b.life || 1.8, o = R3.project(b.e.x / S, b.h + Math.max(0, age) * 0.6, b.e.y / S); if (!o.vis || age < 0) return;
+      ox.globalAlpha = age < life - 0.6 ? 1 : Math.max(0, 1 - (age - (life - 0.6)) / 0.6); ox.font = (b.big === 2 ? 'bold 40px' : b.big === 1.5 ? 'bold 30px' : b.big ? 'bold 26px' : 'bold 17px') + ' sans-serif'; ox.lineWidth = 4; ox.strokeStyle = '#000'; ox.strokeText(b.txt, o.x, o.y); ox.fillStyle = b.col; ox.fillText(b.txt, o.x, o.y);
     });
     ox.globalAlpha = 1; ox.shadowBlur = 0;
     var msg = ''; if (g.burst) msg = 'MAGIC BURST WINDOW: cast Fire or Blizzard now! (' + Math.max(0, g.burst.until - g.t).toFixed(1) + 's)'; else if (g.chain && g.t - g.chain.t < 5) msg = 'Skillchain window (' + g.chain.prop + '): use a weapon skill now (' + Math.max(0, 5 - (g.t - g.chain.t)).toFixed(1) + 's)';
@@ -201,7 +259,7 @@
       if (keys.q) R3.rotate(-1.8 * dt); if (keys.e) R3.rotate(1.8 * dt);
       g.step(dt, { dx: Math.cos(yw) * kx - Math.sin(yw) * ky, dy: -Math.sin(yw) * kx - Math.cos(yw) * ky });
       if (at) autotest();
-      if (shot) shotScript();
+      if (shot === 'party' || shot === 'levelup' || shot === 'provoke' || shot === 'tip') shotScript2(); else if (shot) shotScript();
     }
     stepT -= dt; if (Math.hypot(g.p.x - lastX, g.p.y - lastY) > 0.5) { if (stepT <= 0) { Snd.play('step'); stepT = 0.38; } } lastX = g.p.x; lastY = g.p.y;
     handleEvents(); R3.frame(dt, frozen, !render);
@@ -212,19 +270,33 @@
     if (!R3.ready) { R3.frame(dt, true, false); requestAnimationFrame(frame); return; }
     if (shot) { dt = 1 / 60; for (var i = 0; i < 600 && !frozen; i++) sim(dt, false); }
     if (at) for (var j = 0; j < 100 && atState < 2 && !g.p.dead; j++) sim(0.1, false);
-    musicTick(dt); sim(dt, true); hud(); updatePanels(); renderLog();
+    lastDt = dt; musicTick(dt); sim(dt, true);
+    if (shot === 'tip' && frozen) { var hb = document.querySelectorAll('.hb')[2], rc = hb ? hb.getBoundingClientRect() : { left: 600, top: 840 }; showTip('x', function () { return skillTip('abil', 'provoke'); }, { clientX: rc.left + 40, clientY: rc.top + 10 }); }
+    if (g.p.engaged !== prevEng) { prevEng = g.p.engaged; banners.push({ e: g.p, txt: prevEng ? 'Engaged' : 'Disengaged', col: prevEng ? '#ff8a50' : '#aab8d8', t: g.t, h: 3.1, life: 1.4 }); } hud(); updatePanels(); renderLog();
     requestAnimationFrame(frame);
   }  /* ?autotest : scripted melee fight used by the headless check */
   function autotest() {
     var p = g.p; if (atState === 0) { var m = g.mons.filter(function (x) { return x.kind === 'hare'; })[0]; p.x = m.x - 25; p.y = m.y; g.setTarget(m); g.engage(); atState = 1; }
     else if (atState === 1) { if (p.tp >= 1000) g.useWS(p, g.availWS()[0], p.tgt); if (p.tgt.dead) { atState = 2; document.title = 'AUTOTEST PASS logs=' + g.logN; } if (p.dead) document.title = 'AUTOTEST DEFEAT'; }
   }
+  /* ?shot=party|levelup : party spread around a monster, or a level-up mid-effect */
+  function shotScript2() {
+    var p = g.p; shotN++;
+    if (shotN === 1) {
+      var m = g.mons.filter(function (x) { return x.kind === 'gnasher'; })[0], j = g.sv.jobs.WAR; g.sv.main = 'WAR'; g.sv.sub = 'WHM'; j.lv = 5; j.xp = shot === 'levelup' ? ED.xpNeed(5) - 1 : 120; g.recalc(true);
+      m.hate = {}; m.hp = m.mhp; p.x = m.x - 70; p.y = m.y + 40; g.setTarget(m); R3.snap(); g.trusts = []; g.summon('tank', true); g.summon('healer', true); g.summon('ranger', true);
+      g.trusts.forEach(function (tr, i) { tr.x = p.x - 36 - i * 8; tr.y = p.y + 14; });
+      if (shot === 'party') { g.engage(); p.dest = { x: m.x - 34, y: m.y + 12 }; } else if (shot === 'tip') { g.engage(); } else if (shot === 'provoke') { g.trusts = []; p.x = m.x - 120; p.y = m.y + 10; g.setTarget(m); g.engage(); p.engaged = false; g.useAbil(p, 'provoke', m); } else { g.monDied(m); }
+    }
+    if (shot === 'tip' && shotN === 30) { g.p.engaged = false; renderSkillListNow(); }
+    if ((shot === 'party' && shotN === 360) || (shot === 'levelup' && shotN === 30) || (shot === 'provoke' && shotN === 62) || (shot === 'tip' && shotN === 40)) { frozen = true; document.title = 'SHOT READY'; }
+  }
   /* ?shot=fire|cure|chain : set up one spell, then freeze mid-effect for a screenshot */
   function shotScript() {
     var p = g.p;
     if (shotN === 0) {
       var m = g.mons.filter(function (x) { return x.kind === 'gnasher'; })[0]; g.sv.main = 'BLM'; g.sv.sub = 'WHM'; g.sv.jobs.BLM.lv = 8; g.recalc(true);
-      m.hate = {}; m.hp = m.mhp; p.x = m.x - 110; p.y = m.y + 20; g.setTarget(m); R3.snap(); R3.rotate(2.2); R3.tilt(0.3); R3.zoom(-6); g.trusts = []; g.summon('tank'); g.summon('healer'); g.summon('mage'); g.trusts[0].x = m.x - 70; g.trusts[0].y = m.y - 30; if (params.indexOf('menu') >= 0) toggleMenu(true); shotN = 1;
+      m.hate = {}; m.hp = m.mhp; p.x = m.x - 110; p.y = m.y + 20; g.setTarget(m); R3.snap(); R3.rotate(2.2); R3.tilt(0.3); R3.zoom(-6); g.trusts = []; g.summon('tank', true); g.summon('healer', true); g.summon('mage', true); g.trusts[0].x = m.x - 70; g.trusts[0].y = m.y - 30; if (params.indexOf('menu') >= 0) toggleMenu(true); shotN = 1;
       if (shot === 'slash') { g.sv.main = 'WAR'; g.recalc(true); g.trusts = []; p.x = m.x - 26; p.y = m.y; }
       if (shot === 'chain') { p.tp = 3000; g.chain = { t: g.t, prop: 'ember', dmg: 20, mon: m.id }; p.x = m.x - 25; p.y = m.y; }
     } else if (shotN === 1) {

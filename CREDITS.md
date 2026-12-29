@@ -1,6 +1,6 @@
 # Credits
 
-Emberfall Tales is original in its names, story, rules, monsters, terrain, trees, effects and sound. Character art is from the Liberated Pixel Cup (LPC) community sprites, used under their free licenses.
+Emberfall Tales is original in its names, story, rules, monsters, terrain, trees, effects, music and sound. Character art is from the Liberated Pixel Cup (LPC) community sprites, used under their free licenses.
 
 ## Character sprites (LPC)
 Source: [Universal LPC Spritesheet Character Generator](https://github.com/LiberatedPixelCup/Universal-LPC-Spritesheet-Character-Generator), collected on [OpenGameArt](https://opengameart.org/) (see URLs below).
@@ -18,7 +18,7 @@ Per-file credit (file, notes, authors, licenses, URLs) for every sprite layer in
 - Evert
 - JaidynReiman
 - Joe White
-- Johannes SjÃ¶lund (wulax)
+- Johannes Sjölund (wulax)
 - Luke Mehl
 - Manuel Riecke (MrBeast)
 - Matthew Krohn (makrohn)
@@ -27,12 +27,14 @@ Per-file credit (file, notes, authors, licenses, URLs) for every sprite layer in
 - Napsio (Vitruvian Studio)
 - Nila122
 - Pierre Vigier (pvigier)
+- Sander Frenken (castelonia)
 - Stephen Challener (Redshrike)
 - TheraHedwig
 - Tuomo Untinen (reemax)
 - bluecarrot16
 
 ### Source pages
+- <http://opengameart.org/content/lpc-clothing-updates>
 - <https://gitlab.com/vagabondgame/lpc-characters>
 - <https://opengameart.org/content/>
 - <https://opengameart.org/content/female-mage-clothing-set>
@@ -59,10 +61,12 @@ Per-file credit (file, notes, authors, licenses, URLs) for every sprite layer in
 - <https://opengameart.org/content/lpc-revised-character-basics>
 - <https://opengameart.org/content/lpc-runcycle-and-diagonal-walkcycle>
 - <https://opengameart.org/content/lpc-runcycle-for-male-muscular-and-pregnant-character-bases-with-modular-heads>
+- <https://opengameart.org/content/lpc-shields>
 - <https://opengameart.org/content/lpc-simple-staff>
+- <https://opengameart.org/content/lpc-walk-animations-for-bows>
 - <https://opengameart.org/content/ponytail-and-plain-hairstyles>
 
 ## Everything else
 - Monsters (Cinder Hare, Thornback Gnasher, Cinderlord Orrath), terrain, trees, rocks, tent, fire, spell effects, UI: drawn in code by this project (`sprites.js`, `render2d.js`). Original.
-- Sound and music: synthesized in code with the Web Audio API (`audio.js`). Original.
+- Sound and music: synthesized in code with the Web Audio API (`audio.js`, `tracks.js`). Original.
 - No Square Enix assets or names are used.

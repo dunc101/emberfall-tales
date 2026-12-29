@@ -26,18 +26,55 @@
     cure: function (t) { [659, 784, 988].forEach(function (f, i) { tone(f, t + i * 0.11, 1.0, 'sine', 0.14); tone(f * 2, t + i * 0.11, 0.6, 'sine', 0.04); }); },
     protect: function (t) { tone(220, t, 1.1, 'triangle', 0.14); tone(330, t + 0.05, 1.05, 'triangle', 0.1); tone(440, t + 0.1, 1, 'sine', 0.05); },
     sleep: function (t) { tone(140, t, 1.3, 'sine', 0.25, 90); tone(210, t + 0.1, 1.2, 'sine', 0.08, 140); },
-    provoke: function (t) { tone(110, t, 0.28, 'sine', 0.45, 50); tone(220, t + 0.2, 0.35, 'sawtooth', 0.12, 150); tone(110, t + 0.22, 0.28, 'sine', 0.4, 50); noise(t, 0.2, 0.15, 'lowpass', 700); },
+    /* Provoke: two chest thumps, a deep synth shout, an orb whoosh, then the impact (timed to the animation) */
+    provoke: function (t) {
+      [0.08, 0.26, 0.44].forEach(function (d) { tone(88, t + d, 0.16, 'sine', 0.6, 48); noise(t + d, 0.07, 0.2, 'lowpass', 380); });
+      shout(t + 0.58); for (var i = 0; i < 9; i++) noise(t + 0.6 + i * 0.033, 0.03, 0.1, 'highpass', 4500);
+      tone(160, t + 0.58, 0.3, 'sine', 0.1, 420); noise(t + 0.86, 0.36, 0.26, 'bandpass', 400, 2800);
+      tone(70, t + 1.2, 0.95, 'sine', 0.75, 28); noise(t + 1.2, 0.6, 0.4, 'lowpass', 320, 90); noise(t + 1.2, 0.25, 0.24, 'bandpass', 1500, 300); tone(1400, t + 1.21, 0.12, 'square', 0.05, 500);
+    },
+    flash: function (t) { tone(1400, t + 0.2, 0.3, 'triangle', 0.08, 2800); noise(t + 0.2, 0.3, 0.22, 'highpass', 3000, 8000); tone(2093, t + 0.5, 0.5, 'sine', 0.06); tone(2637, t + 0.55, 0.5, 'sine', 0.04); },
     berserk: function (t) { tone(90, t, 0.6, 'sawtooth', 0.16, 190); noise(t, 0.4, 0.12, 'lowpass', 500, 1500); },
     sneak: function (t) { noise(t, 0.3, 0.05, 'highpass', 4000); },
     steal: function (t) { tone(1318, t, 0.12, 'square', 0.07); tone(1760, t + 0.09, 0.2, 'square', 0.07); },
     chain: function (t) { [262, 330, 392, 523].forEach(function (f) { tone(f, t, 1.4, 'sawtooth', 0.07); tone(f * 2, t, 1.2, 'triangle', 0.07); }); tone(65, t, 1.2, 'sine', 0.3); noise(t, 0.5, 0.2, 'bandpass', 300, 5000); },
     burst: function (t) { for (var i = 0; i < 9; i++) tone(1500 + Math.random() * 2600, t + i * 0.045, 0.18, 'sine', 0.09); },
-    level: function (t) { [587, 740, 880, 1109, 1319, 1760].forEach(function (f, i) { tone(f, t + i * 0.085, 0.7, 'triangle', 0.1); tone(f * 2, t + i * 0.085, 0.4, 'sine', 0.035); }); [1175, 1480, 1760, 2349].forEach(function (f, i) { tone(f, t + 0.5 + i * 0.07, 1.4, 'sine', 0.06); tone(f * 2.76, t + 0.5 + i * 0.07, 0.5, 'sine', 0.015); }); tone(293, t + 0.5, 1.2, 'triangle', 0.09); },
+    level: function (t) { levelJingle(t); },
     death: function (t) { tone(320, t, 0.5, 'sawtooth', 0.18, 60); noise(t, 0.4, 0.2, 'lowpass', 1500, 200); },
     monmove: function (t) { tone(70, t, 0.8, 'sine', 0.5, 35); noise(t, 0.7, 0.3, 'lowpass', 900, 150); },
     step: function (t) { noise(t, 0.05, 0.06, 'lowpass', 600); },
-    click: function (t) { tone(820, t, 0.05, 'sine', 0.1); }
+    click: function (t) { tone(820, t, 0.05, 'sine', 0.1); },
+    drawblade: function (t) { noise(t, 0.34, 0.26, 'highpass', 3500, 9500); tone(2600, t, 0.28, 'triangle', 0.08, 4300); tone(900, t, 0.03, 'square', 0.06); },
+    drawstaff: function (t) { tone(262, t, 0.7, 'triangle', 0.09, 392); tone(392, t + 0.05, 0.65, 'sine', 0.07, 523); tone(1568, t + 0.3, 0.3, 'sine', 0.035); },
+    drawbow: function (t) { tone(110, t, 0.34, 'sawtooth', 0.045, 165); noise(t, 0.32, 0.07, 'bandpass', 700, 1400); tone(330, t + 0.3, 0.16, 'triangle', 0.05, 240); },
+    sheathe: function (t) { noise(t, 0.2, 0.13, 'highpass', 5200, 2400); tone(1800, t + 0.12, 0.09, 'sine', 0.05, 1200); tone(700, t + 0.2, 0.03, 'square', 0.05); },
+    summonstart: function (t) { tone(130, t, 4.6, 'sine', 0.08, 260); tone(196, t, 4.6, 'triangle', 0.05, 392); for (var i = 0; i < 10; i++) tone(1200 + Math.random() * 1500, t + 0.4 + i * 0.42, 0.5, 'sine', 0.03); },
+    summon: function (t) { [523, 659, 784, 1047].forEach(function (f, i) { tone(f, t + i * 0.06, 1.2, 'sine', 0.09); tone(f * 2, t + i * 0.06, 0.7, 'triangle', 0.03); }); noise(t, 0.5, 0.2, 'bandpass', 500, 4000); tone(98, t, 0.9, 'sine', 0.35); },
+    arrow: function (t) { noise(t, 0.12, 0.14, 'bandpass', 2500, 900); tone(900, t, 0.1, 'triangle', 0.04, 400); },
+    shieldbash: function (t) { tone(180, t, 0.18, 'square', 0.1, 70); noise(t, 0.12, 0.2, 'bandpass', 1500, 500); }
   };
+  S.sentinel = S.protect;
+  function shout(t) {
+    var o = ctx.createOscillator(), g = ctx.createGain(), f1 = ctx.createBiquadFilter(), f2 = ctx.createBiquadFilter();
+    o.type = 'sawtooth'; o.frequency.setValueAtTime(190, t); o.frequency.exponentialRampToValueAtTime(95, t + 0.4); f1.type = 'bandpass'; f1.frequency.value = 700; f1.Q.value = 3; f2.type = 'bandpass'; f2.frequency.value = 1150; f2.Q.value = 3;
+    g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.22, t + 0.12); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.45);
+    o.connect(f1); o.connect(f2); f1.connect(g); f2.connect(g); g.connect(sfx); o.start(t); o.stop(t + 0.5); noise(t, 0.35, 0.12, 'bandpass', 900, 0);
+  }
+  /* level-up jingle (original): rising G major arpeggio, then a held G add9 chord with brass-like saws, bells and a little reverb */
+  function brass(f, t, d, g, dest) {
+    var fl = ctx.createBiquadFilter(), a = ctx.createGain(); fl.type = 'lowpass'; fl.frequency.setValueAtTime(500, t); fl.frequency.linearRampToValueAtTime(2800, t + 0.12); fl.frequency.linearRampToValueAtTime(1500, t + d);
+    a.gain.setValueAtTime(0.0001, t); a.gain.linearRampToValueAtTime(g, t + 0.04); a.gain.setValueAtTime(g, t + d * 0.7); a.gain.exponentialRampToValueAtTime(0.0001, t + d + 0.35);
+    [-7, 7].forEach(function (dt) { var o = ctx.createOscillator(); o.type = 'sawtooth'; o.frequency.value = f; o.detune.value = dt; o.connect(fl); o.start(t); o.stop(t + d + 0.4); }); fl.connect(a); a.connect(dest);
+  }
+  function levelJingle(t) {
+    var jb = ctx.createGain(), rv = ctx.createGain(); jb.connect(sfx); rv.gain.value = 0.55; jb.connect(rv); rv.connect(revIn);
+    [392, 494, 587, 784, 988, 1175].forEach(function (f, i) { tone(f, t + i * 0.075, 0.5, 'triangle', 0.1, 0, jb); tone(f * 2, t + i * 0.075, 0.3, 'sine', 0.035, 0, jb); });
+    var c = t + 0.52; [196, 294, 392, 494, 587, 880].forEach(function (f) { brass(f, c, 1.1, 0.04, jb); });
+    tone(98, c, 1.3, 'sine', 0.3, 0, jb); noise(c, 0.35, 0.1, 'bandpass', 800, 6000, jb);
+    [1568, 1976, 2349].forEach(function (f, i) { tone(f, c + 0.02 + i * 0.06, 1.3, 'sine', 0.05, 0, jb); tone(f * 2.76, c + 0.02 + i * 0.06, 0.5, 'sine', 0.012, 0, jb); });
+    tone(3136, t + 1.6, 0.7, 'sine', 0.035, 0, jb);
+  }
+
 
   /* ---------- music voices (all go to a track's gain node; trk.dl is its delay send) ---------- */
   function fq(m) { return 440 * Math.pow(2, (m - 69) / 12); }
@@ -70,49 +107,89 @@
   /* ---------- sequencer ---------- */
   var QUAL = { m: [0, 3, 7], M: [0, 4, 7], s: [0, 2, 7], n: [0, 4, 7, 11], k: [0, 3, 7, 10], p: [0, 7, 12] };
   var MODE = { dor: [0, 2, 3, 5, 7, 9, 10], aeo: [0, 2, 3, 5, 7, 8, 10], lyd: [0, 2, 4, 6, 7, 9, 11], mix: [0, 2, 4, 5, 7, 9, 10], phr: [0, 1, 3, 5, 7, 8, 10] };
+  function parseMel(str) {
+    var m = {}, pos = 0; str.replace(/\|/g, ' ').split(/\s+/).filter(Boolean).forEach(function (tk) { var p = tk.split(':'); if (p[0] !== 'r') m[pos] = [parseInt(p[0], 10), +p[1], /\+$/.test(p[0]) ? 1 : 0]; pos += +p[1]; });
+    return m;
+  }
   function prep(spec) {
     if (spec._ok) return; spec._ok = true; spec._bars = [];
-    spec.order.forEach(function (name) {
+    var names = (spec.intro ? [spec.intro] : []).concat(spec.order); spec._intro = spec.intro ? spec.secs[spec.intro].chords.split(/\s+/).length : 0;
+    names.forEach(function (name) {
       var s = spec.secs[name];
-      if (!s._ch) { s._ch = s.chords.split(/\s+/).map(function (c) { var m = /^(-?\d+)([mMsnkp])$/.exec(c); return { r: +m[1], n: QUAL[m[2]] }; }); s._m = {}; var pos = 0; s.mel.replace(/\|/g, ' ').split(/\s+/).filter(Boolean).forEach(function (tk) { var p = tk.split(':'); if (p[0] !== 'r') s._m[pos] = [+p[0], +p[1]]; pos += +p[1]; }); s._steps = pos; }
-      for (var b = 0; b < s._ch.length; b++) spec._bars.push({ s: s, b: b });
+      if (!s._ch) { s._ch = s.chords.split(/\s+/).map(function (c) { var m = /^(-?\d+)([mMsnkp])$/.exec(c); return { r: +m[1], n: QUAL[m[2]] }; }); s._m = parseMel(s.mel); if (s.horn) s._h = parseMel(s.horn); }
+      for (var b = 0; b < s._ch.length; b++) spec._bars.push({ s: s, b: b, nb: s._ch.length });
     });
   }
-  function deg(spec, d, oct) { var m = MODE[spec.mode]; return spec.root + m[((d % 7) + 7) % 7] + 12 * Math.floor(d / 7) + 12 * oct; }
+  function deg(spec, d, oct, acc) { var m = MODE[spec.mode]; return spec.root + m[((d % 7) + 7) % 7] + 12 * Math.floor(d / 7) + 12 * oct + (acc || 0); }
+  function cym(trk, t, v) { noise(t, 1.3, 0.16 * v, 'highpass', 5200, 0, trk.tg); noise(t, 0.5, 0.1 * v, 'bandpass', 9000, 0, trk.tg); }
+  function tom(trk, t, v, f) { tone(f, t, 0.22, 'sine', 0.45 * v, f * 0.6, trk.tg); noise(t, 0.05, 0.1 * v, 'bandpass', 500, 0, trk.tg); }
+  function organ(trk, f, t, d, p) { var o = { a: 0.02, r: 0.12 }; nt(trk, 'sine', f, t, d, p, o); nt(trk, 'sine', f * 2, t, d, p * 0.5, o); nt(trk, 'sine', f * 3, t, d, p * 0.25, o); nt(trk, 'square', f, t, d, p * 0.18, { a: 0.02, r: 0.12, lp: 900 }); }
+  /* drum grids, 16 sixteenths per bar: k = timpani/taiko, t = taiko pickups, sn = snare, hat = hats */
+  var DR = {
+    march: { k: [0, 8], t: [6, 14], sn: [4, 7, 10, 12, 15], hat: [0, 2, 4, 6, 8, 10, 12, 14] },
+    drive: { k: [0, 6, 8, 14], sn: [4, 12], hat: [0, 2, 4, 6, 8, 10, 12, 14] },
+    build: { k: [0, 8], sn: [4, 12], hat: [] },
+    bossdt: { k: [0, 3, 6, 11, 14], sn: [8], hat: [0, 2, 4, 6, 8, 10, 12, 14], hv: 0.5 },
+    intro: { troll: 1, k: [], sn: [], hat: [] }
+  };
+  function sub16(trk, s, b, q, t, root, nb) {
+    var st = DR[s.drums], sd = trk.sd;
+    if (s.ost16 && s.ost16[q]) { var o = s.ost16[q], n = root - 12 + (o === 2 ? 7 : o === 3 ? 12 : 0); nt(trk, 'sawtooth', fq(n), t, sd * 0.42, 0.09, { a: 0.004, r: 0.04, lp: o > 1 ? 1700 : 1150 }); }
+    if (!st) return;
+    if (st.troll) timp(trk, t, 0.25 + 0.75 * q / 15, fq(root - 12));
+    var inRoll = s.roll && b >= nb - s.roll, rp = inRoll ? ((b - (nb - s.roll)) * 16 + q) / (s.roll * 16) : 0;
+    if (st.k.indexOf(q) >= 0) { if (q === 0) timp(trk, t, 0.95, fq(root - 12)); else taiko(trk, t, 0.8); }
+    if (st.t && st.t.indexOf(q) >= 0) taiko(trk, t, 0.6);
+    if (inRoll) snare(trk, t, 0.25 + 0.75 * rp);
+    else if (b % 4 === 3 && q >= 12 && st.sn.length) tom(trk, t, 0.8, [210, 175, 140, 110][q - 12]);
+    else if (st.sn.indexOf(q) >= 0) snare(trk, t, q % 4 === 0 ? 0.9 : 0.55);
+    if (st.hat.length && st.hat.indexOf(q) >= 0) hat(trk, t, (st.hv || 1) * (q % 4 === 0 ? 1 : 0.6));
+    if (b === 0 && q === 0) cym(trk, t, s.drums === 'intro' ? 1.3 : 1);
+  }
   function playStep(trk, t) {
-    var spec = trk.spec, i = trk.i, bar = spec._bars[Math.floor(i / 8) % spec._bars.length], s = bar.s, b = bar.b, k = i % 8, sd = trk.sd, ch = s._ch[b % s._ch.length], root = spec.root + ch.r;
+    var spec = trk.spec, i = trk.i, nbt = spec._bars.length, gb = Math.floor(i / 8);
+    if (gb >= nbt) gb = spec._intro + (gb - spec._intro) % (nbt - spec._intro);
+    var bar = spec._bars[gb], s = bar.s, b = bar.b, nb = bar.nb, k = i % 8, sd = trk.sd, ch = s._ch[b % nb], root = spec.root + ch.r;
     if (k === 0) {
       if (s.pad) ch.n.forEach(function (n) { nt(trk, 'sawtooth', fq(root + 12 + n), t, sd * 7.8, 0.03, { a: 0.5, r: 0.7, det: 6, lp: 1100 }); });
       if (s.choir) ch.n.slice(0, 3).forEach(function (n) { choir(trk, fq(root + 12 + n), t, sd * 7.5, 0.05); });
       if (s.bell && b % s.bell === 0) bell(trk, fq(root + 36 + (b % 2 ? 7 : 0)), t, 0.07);
     }
     if (s.bass && (k === 0 || (s.bass === 2 && k === 4))) nt(trk, 'triangle', fq(root - 12 + (k === 4 && b % 2 ? 7 : 0)), t, sd * 3.6, 0.17, { a: 0.01, r: 0.25, lp: 520 });
+    if (s.bassp && s.bassp[k]) { var v = s.bassp[k], bn = root - 12 + (v === 2 ? 7 : v === 3 ? 12 : 0); nt(trk, 'triangle', fq(bn), t, sd * 0.85, 0.17, { a: 0.004, r: 0.05, lp: 650 }); nt(trk, 'sawtooth', fq(bn), t, sd * 0.85, 0.05, { a: 0.004, r: 0.05, lp: 450 }); }
     if (s.harp && s.hg) { var idx = s.harp[k]; if (idx >= 0) { var arp = ch.n.concat(ch.n.map(function (n) { return n + 12; })); pluck(trk, fq(root + 12 + arp[idx % arp.length]), t, s.hg, 0.3); } }
     if (s.ost && s.ost[k]) nt(trk, 'sawtooth', fq(root + (k % 4 === 2 ? 7 : 0)), t, sd * 0.8, 0.055, { a: 0.005, r: 0.05, lp: 1500 });
+    if (s.organ && (k === 0 || k === 4)) ch.n.forEach(function (n) { organ(trk, fq(root + 12 + n), t, sd * 3.9, 0.035); });
+    var se = s.se || 1;
+    if (s.stab && s.stab[k] && b % se === se - 1) { var sl = (s.drums === 'intro' && k === 0) ? sd * 3.4 : sd * 0.9; ch.n.forEach(function (n) { nt(trk, 'sawtooth', fq(root + 12 + n), t, sl, 0.045, { a: 0.006, r: 0.07, det: 9, lp: 3600 }); }); nt(trk, 'triangle', fq(root + 24 + ch.n[0]), t, sl, 0.06, { a: 0.006, r: 0.07 }); }
+    if (s.rise) { var prog = (b * 8 + k) / (nb * 8); nt(trk, 'sawtooth', fq(spec.root + 24 + Math.floor(prog * s.rise)), t, sd * 0.9, 0.02 + 0.05 * prog, { a: 0.01, r: 0.05, det: 9, lp: 2600 }); }
     var ev = s._m[b * 8 + k];
     if (ev) {
-      var f = fq(deg(spec, ev[0], s.oct == null ? 1 : s.oct)), dur = ev[1] * sd * 0.94;
+      var f = fq(deg(spec, ev[0], s.oct == null ? 1 : s.oct, ev[2])), dur = ev[1] * sd * 0.94;
       if (s.lead === 'flute') { nt(trk, 'sine', f, t, dur, 0.15, { a: 0.05, r: 0.14, vib: 1, lp: 5200, send: 0.35 }); nt(trk, 'triangle', f, t, dur, 0.05, { a: 0.05, r: 0.14, vib: 1 }); }
       else if (s.lead === 'bow') { nt(trk, 'sawtooth', f, t, dur, 0.06, { a: 0.03, r: 0.1, det: 7, lp: 2600, vib: 1, send: 0.2 }); nt(trk, 'sine', f * 2, t, dur, 0.04, { a: 0.03, r: 0.1, vib: 1 }); }
+      else if (s.lead === 'soar') { nt(trk, 'sawtooth', f, t, dur, 0.075, { a: 0.02, r: 0.1, det: 8, lp: 3400, vib: 1, send: 0.12 }); nt(trk, 'triangle', f * 2, t, dur, 0.04, { a: 0.02, r: 0.1, vib: 1 }); nt(trk, 'sine', f, t, dur, 0.05, { a: 0.02, r: 0.1, vib: 1 }); }
       else if (s.lead === 'choir') choir(trk, f, t, dur, 0.09);
     }
+    var hv = s._h && s._h[b * 8 + k];
+    if (hv) { var hf = fq(deg(spec, hv[0], 0, hv[2])), hd = hv[1] * sd * 0.96; nt(trk, 'sawtooth', hf, t, hd, 0.06, { a: 0.04, r: 0.12, lp: 1250, vib: 1 }); nt(trk, 'triangle', hf, t, hd, 0.06, { a: 0.04, r: 0.12 }); }
+    if (s.ost16 || DR[s.drums]) { sub16(trk, s, b, k * 2, t, root, nb); sub16(trk, s, b, k * 2 + 1, t + sd / 2, root, nb); }
     var dr = s.drums;
     if (dr === 'soft') { if (k === 0 && b % 2 === 0) timp(trk, t, 0.5, fq(root - 12)); }
-    else if (dr === 'epic') { if (k === 0) timp(trk, t, 0.8, fq(root - 12)); if (k === 4) timp(trk, t, 0.5, fq(root - 5)); if (b === s._ch.length - 1 && k >= 6) timp(trk, t, 0.6, fq(root - 12)); if (k === 0 && b === 0) taiko(trk, t, 0.7); }
-    else if (dr === 'battle') { if ([0, 3, 4, 6].indexOf(k) >= 0) taiko(trk, t, k === 0 ? 1 : 0.7); if (k === 2 || k === 6) snare(trk, t, 0.8); if (k % 2) hat(trk, t, 1); }
-    else if (dr === 'boss') { if ([0, 2, 4, 7].indexOf(k) >= 0) taiko(trk, t, k === 0 ? 1.1 : 0.8); if (k === 4) snare(trk, t, 0.9); if (k === 0 && b % 2 === 0) timp(trk, t, 0.7, fq(root - 24)); if (b === s._ch.length - 1 && k >= 4) taiko(trk, t, 0.7); }
+    else if (dr === 'epic') { if (k === 0) timp(trk, t, 0.8, fq(root - 12)); if (k === 4) timp(trk, t, 0.5, fq(root - 5)); if (b === nb - 1 && k >= 6) timp(trk, t, 0.6, fq(root - 12)); if (k === 0 && b === 0) taiko(trk, t, 0.7); }
   }
   function startTrack(name, fade) {
     var spec = TR[name]; prep(spec); var now = ctx.currentTime, tg = ctx.createGain(), dl = ctx.createGain(), dn = ctx.createDelay(1), fb = ctx.createGain(), lp = ctx.createBiquadFilter();
-    tg.gain.setValueAtTime(0.0001, now); tg.gain.linearRampToValueAtTime(1, now + fade); tg.connect(mus);
+    tg.gain.setValueAtTime(0.0001, now); tg.gain.linearRampToValueAtTime(spec.gain || 1, now + fade); tg.connect(mus);
+    var rs = ctx.createGain(); rs.gain.value = spec.rev == null ? 0.4 : spec.rev; tg.connect(rs); rs.connect(revIn);
     dn.delayTime.value = 60 / spec.tempo * 0.75; fb.gain.value = 0.34; lp.type = 'lowpass'; lp.frequency.value = 2400; dl.connect(dn); dn.connect(lp); lp.connect(fb); fb.connect(dn); lp.connect(tg);
-    return { name: name, spec: spec, tg: tg, dl: dl, nodes: [dl, dn, fb, lp], i: 0, next: now + 0.06, sd: 60 / spec.tempo / 2, total: spec._bars.length * 8, once: !!spec.once, endAt: 0 };
+    return { name: name, spec: spec, tg: tg, dl: dl, nodes: [dl, dn, fb, lp, rs], i: 0, next: now + 0.06, sd: 60 / spec.tempo / 2, total: spec._bars.length * 8, once: !!spec.once, endAt: 0 };
   }
   function drop(trk, fade) {
     var now = ctx.currentTime; trk.dead = true; trk.tg.gain.cancelScheduledValues(now); trk.tg.gain.setValueAtTime(Math.max(trk.tg.gain.value, 0.0001), now); trk.tg.gain.linearRampToValueAtTime(0.0001, now + fade);
     setTimeout(function () { try { trk.tg.disconnect(); trk.nodes.forEach(function (n) { n.disconnect(); }); } catch (e) { } }, (fade + 3) * 1000);
   }
-  function switchTo(name) { if (!ctx) return; var fade = TR[name].fade; if (cur) drop(cur, Math.min(fade + 0.6, 2.4)); cur = startTrack(name, fade); }
+  function switchTo(name) { if (!ctx) return; var fade = TR[name].fade; if (cur) drop(cur, Math.min(fade * 1.3 + 0.1, 2.4)); cur = startTrack(name, fade); }
   function tick() {
     if (!ctx || !cur || document.hidden) return;
     var now = ctx.currentTime;
@@ -130,7 +207,7 @@
       var cv = ctx.createConvolver(), len = Math.floor(ctx.sampleRate * 2.4), ib = ctx.createBuffer(2, len, ctx.sampleRate);
       for (var c = 0; c < 2; c++) { var d = ib.getChannelData(c); for (var i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 3.2); }
       cv.buffer = ib; revIn = ctx.createGain(); revIn.gain.value = 1; revIn.connect(cv); var ro = ctx.createGain(); ro.gain.value = 0.75; cv.connect(ro); ro.connect(master);
-      var ms = ctx.createGain(); ms.gain.value = 0.4; mus.connect(ms); ms.connect(revIn); var fs = ctx.createGain(); fs.gain.value = 0.12; sfx.connect(fs); fs.connect(revIn);
+      var fs = ctx.createGain(); fs.gain.value = 0.12; sfx.connect(fs); fs.connect(revIn);
       var lfo = ctx.createOscillator(); lfo.frequency.value = 5.2; lfoG = ctx.createGain(); lfoG.gain.value = 13; lfo.connect(lfoG); lfo.start();
       nbuf = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate); var nd = nbuf.getChannelData(0); for (var j = 0; j < nd.length; j++) nd[j] = Math.random() * 2 - 1;
       apply(); switchTo(want); timer = setInterval(tick, 100);
@@ -142,6 +219,8 @@
     setVol: function (v) { st.vol = Math.max(0, Math.min(1, v)); apply(); save(); },
     setMus: function (v) { st.mus = Math.max(0, Math.min(1, v)); apply(); save(); },
     setFx: function (v) { st.fx = Math.max(0, Math.min(1, v)); apply(); save(); },
+    /* lower the music while a jingle plays */
+    duck: function (sec) { if (!ctx) return; var n = ctx.currentTime, base = st.mus * 0.6; mus.gain.cancelScheduledValues(n); mus.gain.setValueAtTime(mus.gain.value, n); mus.gain.linearRampToValueAtTime(base * 0.2, n + 0.1); mus.gain.setValueAtTime(base * 0.2, n + sec - 0.4); mus.gain.linearRampToValueAtTime(base, n + sec + 0.5); },
     toggleMute: function () { st.muted = !st.muted; apply(); save(); return st.muted; },
     vol: function () { return st.vol; }, mus: function () { return st.mus; }, fx: function () { return st.fx; }, muted: function () { return st.muted; },
     current: function () { return cur && cur.name; }

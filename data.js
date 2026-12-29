@@ -30,6 +30,10 @@ ED.abil = {
   blizzard: { n: 'Blizzard', job: 'BLM', lvl: 3, kind: 'spell', cd: 4, mp: 6, cast: 1.8, t: 'enemy', d: 'Ice damage. Magic burst after a skillchain.' },
   sleep: { n: 'Sleep', job: 'BLM', lvl: 5, kind: 'spell', cd: 25, mp: 15, cast: 2.2, t: 'enemy', d: 'Target sleeps for 20s. Damage wakes it.' },
   sneak: { n: 'Sneak Attack', job: 'THF', lvl: 1, kind: 'ability', cd: 45, mp: 0, cast: 0, t: 'self', d: 'Next hit or weapon skill is a double-damage crit and adds enmity.' },
+  flash: { n: 'Flash', job: 'PLD', lvl: 1, kind: 'ability', cd: 18, mp: 5, cast: 0, t: 'enemy', d: 'Dazzling light: take top enmity.' },
+  shieldbash: { n: 'Shield Bash', job: 'PLD', lvl: 1, kind: 'ability', cd: 30, mp: 0, cast: 0, t: 'enemy', d: 'Stuns the target for 3s.' },
+  sentinel: { n: 'Sentinel', job: 'PLD', lvl: 1, kind: 'ability', cd: 90, mp: 0, cast: 0, t: 'self', d: 'Halves damage taken for 10s.' },
+  summon: { n: 'Summon Trust', job: 'SUMMON', lvl: 99, kind: 'spell', cd: 0, mp: 0, cast: 5, t: 'self', d: 'Calls a Trust to your side. Takes 5 seconds; moving cancels it.' },
   steal: { n: 'Steal', job: 'THF', lvl: 3, kind: 'ability', cd: 60, mp: 0, cast: 0, t: 'enemy', d: 'Try to take an item. Once per monster.' }
 };
 /* weapon skills: prop is the skillchain property */
@@ -40,7 +44,8 @@ ED.ws = {
   spark: { n: 'Spark Rap', lvl: 1, prop: 'ember', mod: 1.1 },
   flurry: { n: 'Dagger Flurry', lvl: 1, prop: 'ember', mod: 1.3 },
   shade: { n: 'Shade Slash', lvl: 4, prop: 'frost', mod: 1.5 },
-  bash: { n: 'Shield Bash', lvl: 1, prop: 'stone', mod: 1.2 }
+  bash: { n: 'Shield Strike', lvl: 1, prop: 'stone', mod: 1.2 },
+  pierce: { n: 'Piercing Shot', lvl: 1, prop: 'frost', mod: 1.4 }
 };
 ED.chain = {
   'ember+gale': 'Inferno Bloom', 'ember+frost': 'Steam Burst', 'ember+stone': 'Molten Crush',
@@ -64,10 +69,37 @@ ED.items = {
   plate: { n: 'Warden Plate', slot: 'body', def: 6 },
   ring: { n: 'Orrath Ember Ring', slot: 'ring', hp: 30, mp: 15 }
 };
+ED.extraJobs = { PLD: { n: 'Paladin' }, RNG: { n: 'Ranger' } };
+ED.jobName = function (id) { return (ED.jobs[id] || ED.extraJobs[id]).n; };
 ED.trusts = [
-  { id: 'tank', n: 'Orsa Wallbreaker', role: 'Tank', hp: [90, 30], mp: [0, 0], atk: [3, 1.2], def: [5, 1.5], delay: 3.2, wdmg: 6, col: '#8a8a9a' },
-  { id: 'healer', n: 'Lissel Dawnhand', role: 'Healer', hp: [45, 14], mp: [40, 12], atk: [1, 0.6], def: [1, 0.6], delay: 3.6, wdmg: 3, col: '#f0e8a0' },
-  { id: 'mage', n: 'Corvin Ashe', role: 'Mage', hp: [40, 12], mp: [45, 12], atk: [1, 0.6], def: [1, 0.5], delay: 3.6, wdmg: 3, col: '#a070e0' }
+  { id: 'tank', n: 'Orsa Wallbreaker', job: 'PLD', role: 'Tank', tip: "Tank: holds the monster's attention so it hits her and not you. Uses Flash, Shield Bash, Sentinel and a small Cure.", hp: [90, 30], mp: [10, 7], atk: [3, 1.2], def: [5, 1.5], delay: 3.2, wdmg: 6, col: '#8a8a9a' },
+  { id: 'healer', n: 'Lissel Dawnhand', job: 'WHM', role: 'Healer', tip: "Healer: keeps everyone's HP up with Cure and casts Protect.", hp: [45, 14], mp: [40, 12], atk: [1, 0.6], def: [1, 0.6], delay: 3.6, wdmg: 3, col: '#f0e8a0' },
+  { id: 'mage', n: 'Corvin Ashe', job: 'BLM', role: 'Mage', tip: 'Mage: big magic damage. Casts Fire and Blizzard, and bursts after skillchains.', hp: [40, 12], mp: [45, 12], atk: [1, 0.6], def: [1, 0.5], delay: 3.6, wdmg: 3, col: '#a070e0' },
+  { id: 'ranger', n: 'Rook Ashgrove', job: 'RNG', role: 'Damage', tip: 'Damage dealer: shoots arrows from a distance and uses Piercing Shot.', hp: [50, 16], mp: [0, 0], atk: [3, 1.3], def: [2, 0.8], delay: 3.0, wdmg: 7, ranged: true, col: '#7fa86a' }
 ];
 ED.xpNeed = function (lv) { return Math.round(30 * Math.pow(lv, 1.55)); };
+/* ---- skill blurbs for the hover tooltips (ty = tag, rng = range, enm = enmity, fx = effect; damage and heal numbers are worked out in the game) ---- */
+(function () {
+  var A = {
+    provoke: { ty: 'Ability', rng: 'Ranged', enm: 'High: big burst that fades, small part stays', fx: 'You jump to the top of its hate list at once', blurb: 'Taunts the enemy so it attacks you. Big burst of enmity.' },
+    berserk: { ty: 'Ability', rng: 'Self', enm: 'None', fx: '+30% attack, -20% defense for 30s', blurb: 'Fly into a rage: you hit harder but take more damage for a short time.' },
+    cure: { ty: 'White Magic', rng: 'Party member with the lowest HP%', enm: 'Medium (healing adds enmity)', fx: 'heal', blurb: 'Restores HP to the party member who needs it most.' },
+    protect: { ty: 'White Magic', rng: 'Whole party', enm: 'Low', fx: '+25% defense (+6) for 3 min', blurb: 'Wraps the whole party in a ward that raises defense.' },
+    fire: { ty: 'Black Magic', rng: 'Ranged', enm: 'Medium', fx: 'nuke', el: 'fire', blurb: 'Hurls a ball of fire. Hits fire-weak monsters hard, and can magic burst right after a skillchain.' },
+    blizzard: { ty: 'Black Magic', rng: 'Ranged', enm: 'Medium', fx: 'nuke', el: 'blizzard', blurb: 'Hurls ice shards. Cheaper than Fire. Hits ice-weak monsters hard, and can magic burst after a skillchain.' },
+    sleep: { ty: 'Black Magic', rng: 'Ranged', enm: 'Low', fx: 'Sleeps the target for 20s. Any damage wakes it', el: 'sleep', blurb: 'Puts the target to sleep so you can rest, run or pick another fight.' },
+    sneak: { ty: 'Ability', rng: 'Self', enm: 'Medium, on the hit', fx: 'Next hit or weapon skill: double-damage critical', blurb: 'Slip into the shadows. Your next strike hits for double and adds enmity.' },
+    steal: { ty: 'Ability', rng: 'Melee', enm: 'Low', fx: '65% to take a Herb Tonic, once per monster', blurb: 'Try to lift an item from the enemy.' },
+    flash: { ty: 'Ability', rng: 'Ranged', enm: 'High: big burst that fades, small part stays', fx: 'Blinds the target with light', blurb: "A dazzling flash from the shield. Pulls the monster's attention onto the Paladin." },
+    shieldbash: { ty: 'Ability', rng: 'Melee', enm: 'Medium', fx: 'Stuns for 3s', blurb: 'Slams the shield into the target and stuns it.' },
+    sentinel: { ty: 'Ability', rng: 'Self', enm: 'None', fx: 'Damage taken is halved for 10s', blurb: 'Braces behind the shield and takes half damage.' }
+  }, W = {
+    cleave: 'A wide sweeping axe cut.', skull: 'A crushing overhead smash.', crack: 'A sharp staff strike to the head.', spark: 'A crackling rap with the rod.',
+    flurry: 'A quick flurry of dagger stabs.', shade: 'A slash out of the shadows.', bash: 'A heavy shield strike (Paladin Trust).', pierce: 'An arrow that punches through armor (Ranger Trust).'
+  };
+  Object.keys(A).forEach(function (k) { for (var f in A[k]) ED.abil[k][f] = A[k][f]; });
+  Object.keys(W).forEach(function (k) { ED.ws[k].blurb = W[k]; });
+  var SK = { tank: ['flash', 'shieldbash', 'sentinel', 'cure', 'bash'], healer: ['cure', 'protect'], mage: ['fire', 'blizzard'], ranger: ['pierce'] };
+  ED.trusts.forEach(function (t) { t.skills = SK[t.id]; });
+})();
 if (typeof module !== 'undefined') module.exports = ED;

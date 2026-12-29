@@ -5,15 +5,17 @@ var TR = require('./tracks.js'), assert = require('assert');
 var Q = 'mMsnkp', report = [];
 Object.keys(TR).forEach(function (name) {
   var sp = TR[name], bars = 0;
-  sp.order.forEach(function (sn) {
+  (sp.intro ? [sp.intro] : []).concat(sp.order).forEach(function (sn) {
     var s = sp.secs[sn], ch = s.chords.split(/\s+/);
     ch.forEach(function (c) { assert(/^-?\d+[mMsnkp]$/.test(c), name + ' ' + sn + ' bad chord ' + c); });
+    ['mel', 'horn'].forEach(function (key) { if (!s[key]) return; var hb = s[key].split('|').map(function (b) { return b.trim(); }); assert.strictEqual(hb.length, ch.length, name + ' ' + sn + ' ' + key + ' bars'); hb.forEach(function (b, i) { var sum = 0; b.split(/\s+/).forEach(function (t) { assert(/^(-?\d+\+?|r):\d+$/.test(t), name + ' ' + sn + ' bad token ' + t); sum += +t.split(':')[1]; }); assert.strictEqual(sum, 8, name + ' ' + sn + ' ' + key + ' bar ' + (i + 1) + ' sums to ' + sum); }); });
+    if (s.ost16) assert.strictEqual(s.ost16.length, 16, name + ' ' + sn + ' ost16'); if (s.bassp) assert.strictEqual(s.bassp.length, 8); if (s.stab) assert.strictEqual(s.stab.length, 8);
     var bs = s.mel.split('|').map(function (b) { return b.trim(); });
     assert.strictEqual(bs.length, ch.length, name + ' ' + sn + ' bars ' + bs.length + ' vs chords ' + ch.length);
-    bs.forEach(function (b, i) { var sum = 0; b.split(/\s+/).forEach(function (t) { assert(/^(-?\d+|r):\d+$/.test(t), name + ' ' + sn + ' bad token ' + t); sum += +t.split(':')[1]; }); assert.strictEqual(sum, 8, name + ' ' + sn + ' bar ' + (i + 1) + ' sums to ' + sum); });
+    bs.forEach(function (b, i) { var sum = 0; b.split(/\s+/).forEach(function (t) { assert(/^(-?\d+\+?|r):\d+$/.test(t), name + ' ' + sn + ' bad token ' + t); sum += +t.split(':')[1]; }); assert.strictEqual(sum, 8, name + ' ' + sn + ' bar ' + (i + 1) + ' sums to ' + sum); });
     bars += ch.length;
   });
-  var secs = bars * 4 * 60 / sp.tempo;
+  var introBars = sp.intro ? sp.secs[sp.intro].chords.split(/\s+/).length : 0, secs = (bars - introBars) * 4 * 60 / sp.tempo;
   if (!sp.once) assert(secs >= 60 && secs <= 120, name + ' loop is ' + secs.toFixed(1) + 's');
   report.push(name + ': ' + bars + ' bars, ' + secs.toFixed(1) + 's, tempo ' + sp.tempo + ', ' + sp.mode);
 });
@@ -36,7 +38,7 @@ var timers = []; global.setInterval = function (f) { timers.push(f); return 1; }
 var A = require('./audio.js'), Snd = window.Snd;
 Snd.start();
 ['field', 'camp', 'battle', 'boss'].forEach(function (name) {
-  Snd.music(name); var before = made, t0 = now, loop = TR[name].order.reduce(function (a, s) { return a + TR[name].secs[s].chords.split(/\s+/).length; }, 0) * 4 * 60 / TR[name].tempo;
+  Snd.music(name); var before = made, t0 = now, loop = ((TR[name].intro ? 1 : 0) + TR[name].order.reduce(function (a, s) { return a + TR[name].secs[s].chords.split(/\s+/).length; }, 0)) * 4 * 60 / TR[name].tempo + 4;
   while (now < t0 + loop) { now += 0.1; A.tick(); }
   assert.strictEqual(A.getCur().name, name);
   console.log(name + ': ran ' + loop.toFixed(0) + 's of music, ' + Math.round((made - before) / loop) + ' audio nodes/s');

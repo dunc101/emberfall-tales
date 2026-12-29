@@ -1,6 +1,7 @@
 /* Emberfall Tales - pixel art: LPC sheet compositing + hand-coded terrain, trees, monsters, glyphs. */
 (function () {
-  var SP = window.SP = { ready: false, sheets: {}, mon: {}, tree: [], rock: [], FR: { walk: 9, slash: 6, spellcast: 7, hurt: 6 } };
+  var SP = window.SP = { ready: false, sheets: {}, mon: {}, tree: [], rock: [], FR: { walk: 9, walkw: 9, slash: 6, spellcast: 7, hurt: 6, shoot: 13 } };
+  function anims(k) { return Object.keys(LPC_CHARS[k]).filter(function (a) { return Array.isArray(LPC_CHARS[k][a]); }); }
   var ED = Emberfall.ED, K = ED.K;
   function cv(w, h) { var c = document.createElement('canvas'); c.width = w; c.height = h; return c; }
   SP.cv = cv;
@@ -19,18 +20,19 @@
   SP.load = function (done) {
     var imgs = {}, pending = 0, bad = 0;
     function get(src) { if (imgs[src]) return imgs[src]; var im = new Image(); pending++; im.onload = function () { if (!--pending) build(); }; im.onerror = function () { bad++; if (!--pending) build(); }; im.src = 'assets/lpc/' + src; return (imgs[src] = im); }
-    Object.keys(LPC_CHARS).forEach(function (k) { ['walk', 'slash', 'spellcast', 'hurt'].forEach(function (a) { LPC_CHARS[k][a].forEach(function (l) { get(l[1]); }); }); });
+    Object.keys(LPC_CHARS).forEach(function (k) { anims(k).forEach(function (a) { LPC_CHARS[k][a].forEach(function (l) { get(l[1]); }); }); });
     function build() {
       Object.keys(LPC_CHARS).forEach(function (k) {
-        SP.sheets[k] = { atk: LPC_CHARS[k].atk };
-        ['walk', 'slash', 'spellcast', 'hurt'].forEach(function (a) {
+        SP.sheets[k] = { atk: LPC_CHARS[k].atk, stance: LPC_CHARS[k].stance, draw: LPC_CHARS[k].draw, snd: LPC_CHARS[k].snd, glow: LPC_CHARS[k].glow };
+        anims(k).forEach(function (a) {
           var fr = SP.FR[a], rows = a === 'hurt' ? 1 : 4, F = 64;
-          LPC_CHARS[k][a].forEach(function (l) { var im = imgs[l[1]]; if (im.width) F = Math.max(F, im.width / fr); });
+          LPC_CHARS[k][a].forEach(function (l) { var im = imgs[l[1]]; if (im.width) F = Math.max(F, im.height / rows); });
           var c = cv(F * fr, F * rows), g = c.getContext('2d');
           LPC_CHARS[k][a].forEach(function (l) {
-            var im = imgs[l[1]]; if (!im.width) return; var f = im.width / fr;
-            if (f === F) g.drawImage(im, 0, 0);
-            else for (var r = 0; r < rows; r++) for (var q = 0; q < fr; q++) g.drawImage(im, q * f, r * f, f, f, q * F + (F - f) / 2, r * F + (F - f) / 2, f, f);
+            var im = imgs[l[1]]; if (!im.width) return; var f = im.height / rows, cols = Math.round(im.width / f);
+            /* a layer cell may be bigger than 64 (oversize weapons); 'walk' oversize layers have 8 columns (no stand frame), so shift them by one */
+            if (f === F && cols === fr) g.drawImage(im, 0, 0);
+            else for (var r = 0; r < rows; r++) for (var q = 0; q < fr; q++) { var sc = cols === fr ? q : Math.max(0, q - 1); g.drawImage(im, sc * f, r * f, f, f, q * F + (F - f) / 2, r * F + (F - f) / 2, f, f); }
           });
           SP.sheets[k][a] = { c: c, F: F, n: fr, rows: rows };
         });
@@ -127,7 +129,7 @@
   /* 5x7 glyphs for effects */
   SP.glyph = {
     Z: ['11111', '00001', '00010', '00100', '01000', '10000', '11111'], '!': ['00100', '00100', '00100', '00100', '00100', '00000', '00100'],
-    '+': ['00100', '00100', '11111', '00100', '00100'], '*': ['00100', '10101', '01110', '11111', '01110', '10101', '00100'], 'D': ['00100', '01110', '11111', '01110', '00100']
+    '+': ['00100', '00100', '11111', '00100', '00100'], 'N': ['01010', '11111', '01010', '11111', '01010'], '*': ['00100', '10101', '01110', '11111', '01110', '10101', '00100'], 'D': ['00100', '01110', '11111', '01110', '00100']
   };
   SP.glyphDraw = function (g, name, x, y, s, col) { var m = SP.glyph[name]; g.fillStyle = col; for (var r = 0; r < m.length; r++) for (var c = 0; c < m[r].length; c++) if (m[r][c] === '1') g.fillRect(Math.round(x + c * s), Math.round(y + r * s), s, s); };
   SP.pathPoints = PATH;

@@ -18,15 +18,15 @@ Each loop has an A and a B section (plus variations) so it does not repeat too s
 |---|---|---|---|---|---|
 | Field | walking the map | D Dorian | 84 bpm | 32 bars, 91 s | Flute over harp arpeggios and pads. i - bVII - bVI - bVII, then Bbmaj7 - C - Dm - A. Choir and timpani join in B. Wistful, adventurous. |
 | Camp | inside the camp ring | F Lydian | 66 bpm | 24 bars, 87 s | Slow harp, sparse flute, warm strings, bells. Fmaj7 - G - Am - Bbmaj7. Calm. |
-| Battle | a monster has enmity on you, or you are engaged | E Aeolian | 156 bpm | 48 bars, 74 s | Strings ostinato, bowed lead, taiko and snare. i - i - bVI - bVII; B section climbs, C is a tense bridge. |
-| Boss | the boss has enmity, or is your target | C Phrygian | 112 bpm | 40 bars, 86 s | Low taiko and timpani, choir lead, bells, heavy strings. Cm - Db - Cm - Bb; Ab - G; Fm - Db bridge. Dark, tense. |
+| Battle | a monster has enmity on you, or you are engaged | E Aeolian (raised D# on the V chord), 166 bpm | 1-bar intro hit, then 48 bars, 69 s | Hard start: timpani roll, brass stab and cymbal, then straight into the groove (0.2 s crossfade). Driving 16th-note low-string ostinato, pulsing bass on roots and fifths, snare march with rolls, timpani on downbeats, tom fills every 4 bars, crash on each section. French-horn counter-line and brass stab answers between phrases. Soaring syncopated string-brass lead. A tense (bVI-bVII-iv-V), B heroic lift (bVI-bVII-i), bridge with rising chromatic strings and a snare roll, then a build back into A. Brighter and louder than the field track, only light reverb. |
+| Boss | the boss has enmity on you, or is your target | C Phrygian, 146 bpm (half-time snare, double-time hats and kicks) | 1-bar intro hit, then 48 bars, 79 s | Darker and heavier: low register, organ-like chords, choir pad, choir lead in A and C, low ostinato, bells, taiko and timpani. Same structure as Battle: A, B, A, bridge, B, build. |
 | Victory | after you win a fight | G Mixolydian | 132 bpm | one 4-bar pass, 7 s | Short bowed fanfare with timpani, bells and harp. Returns to Field or Camp. |
-| Level up | on level up | D Lydian | - | 2 s | Rising harp-like run and bell chord (a sound effect). |
+| Level up | on level up | G major | - | 2 s | Rising arpeggio, then a held G add9 chord of brass-like saws with bells and reverb. The music ducks while it plays. |
 
 ## Behavior
-- Tracks crossfade (0.5 s into a fight, about 2 s back to the field). Leaving a fight waits 1.4 s so it does not flicker.
+- Tracks crossfade (0.2 s into a fight, about 1.5 s back to the field after the victory fanfare). Leaving a fight waits 1.4 s so it does not flicker.
 - Sliders in the Menu (C): Master, Music, Effects. M mutes everything. All are saved.
-- Light on CPU: notes are scheduled 0.5 s ahead from a 100 ms timer, about 25-75 audio nodes per second, and the sequencer stops while muted or while the tab is hidden.
+- Light on CPU: notes are scheduled 0.5 s ahead from a 100 ms timer, about 25-150 audio nodes per second (battle and boss are the busiest), and the sequencer stops while muted or while the tab is hidden.
 
 ## Check
 `node test-music.js` checks every melody bar (8 eighths each), chord names, loop lengths (60-120 s), and runs the sequencer on a fake audio engine.
