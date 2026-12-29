@@ -25,3 +25,4 @@ button:hover { background: #55402b; } button:disabled { opacity: .4; cursor: def
 #log div.magic { color: #8fb4ff; } #log div.ws { color: #ffd27a; } #log div.chain { color: #ff9a3c; font-weight: bold; }
 #log div.win { color: #7fe0e0; } #log div.level { color: #ffe84a; font-weight: bold; } #log div.loot { color: #e0a8ff; }
 #log div.sys { color: #9a8f7c; } #log div.info { color: #b8ad98; }
+#view { position: relative; width: 880px; height: 540px; } #view canvas { position: absolute; left: 0; top: 0; } #ov { pointer-events: none; } #cv { cursor: pointer; }

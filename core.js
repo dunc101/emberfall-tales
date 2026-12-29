@@ -7,7 +7,7 @@
   var JOBLIST = Object.keys(ED.jobs);
 
   function Game(save) {
-    this.t = 0; this.logs = []; this.fx = []; this.nid = 1; this.chain = null; this.burst = null;
+    this.t = 0; this.logs = []; this.fx = []; this.ev = []; this.fxN = 0; this.nid = 1; this.chain = null; this.burst = null;
     this.sv = save || { jobs: {}, main: 'WAR', sub: 'WHM', gear: {}, tonics: 1, bossKills: 0 };
     var sv = this.sv;
     JOBLIST.forEach(function (j) { if (!sv.jobs[j]) sv.jobs[j] = { lv: 1, xp: 0 }; });
@@ -26,7 +26,9 @@
     return e;
   };
   G.log = function (msg, type) { this.logN = (this.logN || 0) + 1; this.logs.push({ t: this.t, msg: msg, type: type || 'info' }); if (this.logs.length > 200) this.logs.shift(); };
-  G.text = function (e, txt, col) { this.fx.push({ x: e.x, y: e.y - e.r - 6, txt: String(txt), col: col || '#fff', t: this.t }); };
+  G.text = function (e, txt, col) { this.fx.push({ id: ++this.fxN, x: e.x, y: e.y, txt: String(txt), col: col || '#fff', t: this.t }); };
+  /* visual events for the front end: kind, source, target, display name, extra */
+  G.emit = function (k, s, d, name, x) { this.ev.push({ k: k, s: s, d: d, name: name, x: x, t: this.t }); if (this.ev.length > 200) this.ev.shift(); };
   G.main = function () { return this.sv.jobs[this.sv.main]; };
   G.subLv = function () { return Math.floor(this.sv.jobs[this.sv.sub].lv / 2); };
 
@@ -122,7 +124,7 @@
     if (dst.asleep > this.t) { dst.asleep = 0; this.log(dst.name + ' wakes up.', 'info'); }
     if (dst.team === 'm') this.addHate(dst, src, amt); else dst.hate = {};
     if (tpGain) { src.tp = Math.min(3000, src.tp + Math.round(tpGain)); dst.tp = Math.min(3000, dst.tp + 30); }
-    this.text(dst, amt, dst.team === 'm' ? '#fff' : '#f66');
+    this.text(dst, amt, dst.team === 'm' ? '#fff' : '#f66'); if (tpGain) this.emit('hit', src, dst);
     if (dst.hp <= 0) this.die(dst, src);
     return amt;
   };
@@ -169,7 +171,7 @@
 
   /* ---------- melee ---------- */
   G.swing = function (a, b) {
-    if (Math.random() > 0.92) { this.log(a.name + ' misses the ' + b.name + '.', 'info'); this.text(b, 'miss', '#aaa'); a.tp = Math.min(3000, a.tp + 15); return; }
+    if (Math.random() > 0.92) { this.emit('miss', a, b); this.log(a.name + ' misses the ' + b.name + '.', 'info'); this.text(b, 'miss', '#aaa'); a.tp = Math.min(3000, a.tp + 15); return; }
     var base = (a.wdmg + this.ea(a)) * rnd(0.85, 1.15) - this.ed(b) * 0.5, crit = Math.random() < 0.08, sneak = a.buffs.sneak;
     if (sneak) { a.buffs.sneak = 0; crit = true; this.addHate(b, a, 80); }
     if (crit) base *= (sneak ? 2 : 1.5);
@@ -178,10 +180,10 @@
   };
   G.monSwing = function (m, b) {
     var d = ED.mons[m.kind], dmg;
-    if (Math.random() > 0.9) { this.log('The ' + m.name + ' misses ' + b.name + '.', 'info'); this.text(b, 'miss', '#aaa'); return; }
+    if (Math.random() > 0.9) { this.emit('miss', m, b); this.log('The ' + m.name + ' misses ' + b.name + '.', 'info'); this.text(b, 'miss', '#aaa'); return; }
     if (d.tpMove && m.tp >= 1000) {
       m.tp = 0; var mv = d.tpMove, targets = mv.aoe ? this.party().filter(function (e) { return dist(e, m) < mv.aoe; }) : [b], self = this;
-      this.log('The ' + m.name + ' uses ' + mv.n + '!', 'bad');
+      this.log('The ' + m.name + ' uses ' + mv.n + '!', 'bad'); this.emit('monmove', m, b, mv.n, { aoe: mv.aoe });
       targets.forEach(function (e) {
         var x = (self.ea(m) * mv.mult) * rnd(0.9, 1.1) - self.ed(e) * 0.5; var r = self.hit(m, e, x, 0);
         self.log(e.name + ' takes ' + r + ' damage.', 'dmg');
@@ -203,13 +205,14 @@
     var used = src.tp; src.tp = 0;
     var dmg = this.hit(src, dst, base, 0);
     this.log((src.isPlayer ? 'You use ' : src.name + ' uses ') + w.n + ' (' + used + ' TP) on the ' + dst.name + ' for ' + dmg + '.', 'ws');
+    this.emit('ws', src, dst, w.n, { prop: w.prop });
     if (dst.dead) return true;
     var c = this.chain;
     if (c && c.mon === dst.id && this.t - c.t <= 5 && this.t - c.t >= 0.4) {
       var key = [c.prop, w.prop].sort().join('+'), nm = ED.chain[key], bonus = Math.round((c.dmg + dmg) * 0.5 + 8 * src.lvl);
       this.hit(src, dst, bonus, 0);
       this.log('SKILLCHAIN: ' + nm + '! ' + bonus + ' bonus damage.', 'chain');
-      this.text(dst, nm, '#ffd060');
+      this.text(dst, nm, '#ffd060'); this.emit('chain', src, dst, nm, { props: [c.prop, w.prop] });
       this.chain = null; this.burst = { mon: dst.id, until: this.t + 6, name: nm };
       if (!dst.dead) this.log('Magic burst window open!', 'chain');
     } else { this.chain = { t: this.t, prop: w.prop, dmg: dmg, mon: dst.id }; }
@@ -240,7 +243,7 @@
   G.lowest = function () { var l = this.party().sort(function (a, b) { return a.hp / a.mhp - b.hp / b.mhp; }); return l[0]; };
   G.finish = function (src, id, dst, lv) {
     var a = ED.abil[id], self = this, nm = src.isPlayer ? 'You' : src.name;
-    src.mp -= a.mp; src.cds[id] = this.t + a.cd;
+    src.mp -= a.mp; src.cds[id] = this.t + a.cd; this.emit(id, src, dst, a.n);
     if (id === 'provoke') {
       var top = 0; for (var k in dst.hate) top = Math.max(top, dst.hate[k]);
       dst.hate[src.id] = top + 200; this.log(nm + ' provoke' + (src.isPlayer ? '' : 's') + ' the ' + dst.name + '.', 'ws');
@@ -263,7 +266,7 @@
       if (burst) { d *= 1.7; this.burst = null; }
       var r = this.hit(src, dst, d, 0);
       this.log(nm + ' cast' + (src.isPlayer ? '' : 's') + ' ' + a.n + ' on the ' + dst.name + ' for ' + r + (w > 1 ? ' (weak!)' : w < 1 ? ' (resisted)' : '') + '.', 'magic');
-      if (burst) { this.log('MAGIC BURST! ' + b.name + ' empowers the spell.', 'chain'); this.text(dst, 'BURST', '#ff9040'); }
+      if (burst) { this.emit('burst', src, dst, 'Magic Burst'); this.log('MAGIC BURST! ' + b.name + ' empowers the spell.', 'chain'); this.text(dst, 'BURST', '#ff9040'); }
     } else if (id === 'sleep') {
       dst.asleep = this.t + 20; dst.hate[src.id] = (dst.hate[src.id] || 0) + 20; this.log('The ' + dst.name + ' falls asleep.', 'magic'); this.text(dst, 'Zzz', '#9cf');
     }
@@ -280,6 +283,12 @@
       var l = Math.hypot(input.dx, input.dy); p.x += input.dx / l * p.spd * dt; p.y += input.dy / l * p.spd * dt; p.face = Math.atan2(input.dy, input.dx);
       p.x = Math.max(12, Math.min(ED.W - 12, p.x)); p.y = Math.max(12, Math.min(ED.H - 12, p.y));
       if (p.cast) { p.cast = null; this.log('Casting interrupted by movement.', 'sys'); }
+    }
+    if (p.dest && !p.dead) {
+      if (input && (input.dx || input.dy)) p.dest = null;
+      else if (p.engaged && p.tgt && !p.tgt.dead && dist(p, p.tgt) <= p.r + p.tgt.r + 8) p.dest = null;
+      else if (dist(p, p.dest) < 5) p.dest = null;
+      else { if (p.cast) { p.cast = null; this.log('Casting interrupted by movement.', 'sys'); } p.face = Math.atan2(p.dest.y - p.y, p.dest.x - p.x); this.moveTo(p, p.dest.x, p.dest.y, 0, dt); }
     }
     var all = this.party();
     all.forEach(function (e) {
@@ -366,8 +375,9 @@
   };
 
   /* ---------- save ---------- */
-  G.persist = function () { try { if (typeof localStorage !== 'undefined') localStorage.setItem('emberfall_save_v1', JSON.stringify(this.sv)); } catch (e) { } };
-  Game.load = function () { try { var s = localStorage.getItem('emberfall_save_v1'); return s ? JSON.parse(s) : null; } catch (e) { return null; } };
+  G.persist = function () { try { if (typeof localStorage !== 'undefined') this.sv.v = 2; localStorage.setItem('emberfall_save_v2', JSON.stringify(this.sv)); } catch (e) { } };
+  /* v1 saves have the same shape; migrate by reading them once (written back as v2 on the next autosave) */
+  Game.load = function () { try { var s = localStorage.getItem('emberfall_save_v2') || localStorage.getItem('emberfall_save_v1'); var o = s ? JSON.parse(s) : null; if (o && (!o.jobs || !ED.jobs[o.main] || !ED.jobs[o.sub])) return null; return o; } catch (e) { return null; } };
 
   var out = { Game: Game, ED: ED };
   if (typeof module !== 'undefined') module.exports = out; else window.Emberfall = out;

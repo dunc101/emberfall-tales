@@ -1,4 +1,4 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
@@ -9,7 +9,7 @@
 <div id="err"></div>
 <div id="app">
   <div id="stage">
-    <canvas id="cv" width="880" height="540"></canvas>
+    <div id="view"><canvas id="cv" width="880" height="540"></canvas><canvas id="ov" width="880" height="540"></canvas></div>
     <div id="hotbar"></div>
   </div>
   <div id="side">
@@ -21,12 +21,16 @@
       <div><label>Main <select id="mainsel"></select></label> <label>Sub <select id="subsel"></select></label> <button id="jobbtn">Set</button></div>
       <div class="sub" id="joblv"></div></div>
     <div class="box sub" id="gear"></div>
+    <div class="box">Sound <input type="range" id="vol" min="0" max="100"> <button id="mutebtn">Mute (M)</button></div>
     <div class="box"><button id="engbtn">Engage (F)</button> <button id="tabbtn">Next target (Tab)</button> <button id="tonbtn">Tonic (H)</button> <button id="resetbtn" title="Erase save">New game</button></div>
   </div>
   <div id="log"></div>
 </div>
 <script src="data.js"></script>
 <script src="core.js"></script>
+<script src="vendor/three.min.js"></script>
+<script src="render3d.js"></script>
+<script src="audio.js"></script>
 <script src="game.js"></script>
 </body>
 </html>
