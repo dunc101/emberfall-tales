@@ -102,7 +102,7 @@
   drop('webspinner', 'iron_boots', 0.05); drop('magma_crawler', 'chain_greaves', 0.05); drop('ash_wraith', 'wind_gloves', 0.05); drop('gnasher', 'iron_gauntlets', 0.03); drop('hare', 'hare_amulet', 0.03);
   drop('thornjaw', 'night_boots', 0.45); drop('weaveclaw', 'wind_bow', 0.4); drop('slagmaw', 'sage_slippers', 0.4); drop('slag_golem', 'shade_dagger', 0.02); drop('boss', 'plate', 0.6);
   function rew(q, id) { var Q = ED.quests && ED.quests[q]; if (Q && Q.rw) { Q.rw.items = Q.rw.items || {}; Q.rw.items[id] = 1; } }
-  rew('M3', 'sage_mantle'); rew('S5', 'wind_tunic'); rew('S4', 'night_hood'); rew('M2', 'warden_torque'); rew('S2', 'oak_staff');
+  rew('M5', 'sage_mantle'); rew('S5', 'wind_tunic'); rew('S4', 'night_hood'); rew('M2', 'warden_torque'); rew('S2', 'oak_staff');
 
   /* ---------- the base outfit: what each job wears under its gear (no stats) ---------- */
   ED.baseOutfit = {

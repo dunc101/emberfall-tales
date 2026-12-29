@@ -26,8 +26,11 @@
     <div class="eqwrap"><div class="eqdoll" id="eqdoll"><canvas id="dollcv" width="192" height="192"></canvas></div><div class="eqside"><div id="eqlist"></div></div><div id="eqstats"></div></div></div>
   <div class="win" id="w-quest" style="display:none"><div class="wt">Quest Log <span class="wb"><button id="questclose" title="Close">x</button></span></div><div id="questlist"></div></div>
   <canvas class="win" id="minimap" width="150" height="110"></canvas>
+  <button class="win" id="worldbtn" title="World map (O)">World (O)</button>
   <div class="win" id="w-map" style="display:none"><div class="wt">Map <span id="mapzone"></span> <span class="wb"><button id="mapclose" title="Close">x</button></span></div><canvas id="mapcv" width="620" height="420"></canvas><div class="sub">White dot: you. Green: townsfolk. Red: monsters. Gold: zone exits. Blue: shops. Sparkle: gathering spots. Press M to close.</div></div>
   <div class="win" id="tracker" style="display:none"></div>
+  <div class="win" id="w-world" style="display:none"><div class="wt">World of Emberfall <span id="worldhint"></span> <span class="wb"><button id="worldclose" title="Close">x</button></span></div><div class="wwrap"><canvas id="worldcv" width="1000" height="600"></canvas><div id="worldinfo"></div></div></div>
+  <div id="chapter" style="display:none"></div>
   <div class="win" id="w-talk" style="display:none"><div id="talkname"></div><div id="talktext"></div><div id="talkchoices"></div><div id="talkhint">&#9660; Enter or click</div></div>
   <div class="win" id="w-shop" style="display:none"><div class="wt"><span id="shopname">Shop</span> <span class="wb"><button id="shopclose" title="Close">x</button></span></div><div id="shophead"></div><div id="shopask"></div><div id="shoplist"></div></div>
   <div id="zonename"></div>
@@ -56,6 +59,7 @@
 <script src="items.js"></script>
 <script src="quests.js"></script>
 <script src="gear.js"></script>
+<script src="guide.js"></script>
 <script src="assets/manifest.js"></script>
 <script src="sprites.js"></script>
 <script src="render2d.js"></script>

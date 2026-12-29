@@ -134,7 +134,7 @@ var P4 = ['tank', 'healer', 'mage', 'ranger'], solo = 0, wins3 = {};
       assert(walkable(to, l.sx, l.sy) && !inLine(to, l.sx, l.sy), zid + ' -> ' + l.to + ' arrival tile is walkable and off any exit');
       /* walk in from 160px inside the zone, straight at the exit */
       var cx = l.x + l.w / 2, cy = l.y + l.h / 2, mx = Z0.W / 2, my = Z0.H / 2, vx = cx < 60 ? 1 : cx > Z0.W - 60 ? -1 : 0, vy = cy < 60 ? 1 : cy > Z0.H - 60 ? -1 : 0;
-      g.sv.quests.M2 = { done: 1 }; g.sv.quests.M3 = { done: 1 }; g.setZone(zid); g.p.x = cx + vx * 160; g.p.y = cy + vy * 160; g.p.dest = null; g.lineCd = 0; assert(walkable(Z0, g.p.x, g.p.y), zid + ' -> ' + l.to + ': start tile is walkable');
+      g.sv.quests.M2 = { done: 1 }; g.sv.quests.M6 = { done: 1 }; g.setZone(zid); g.p.x = cx + vx * 160; g.p.y = cy + vy * 160; g.p.dest = null; g.lineCd = 0; assert(walkable(Z0, g.p.x, g.p.y), zid + ' -> ' + l.to + ': start tile is walkable');
       for (var i = 0; i < 400 && g.zoneId === zid; i++) { g.p.dest = { x: cx, y: cy - vy * 0 }; g.step(0.05, { dx: 0, dy: 0 }); }
       assert.strictEqual(g.zoneId, l.to, 'walking into the ' + l.label + ' exit changes the zone');
       for (var j = 0; j < 80; j++) { g.p.dest = null; g.step(0.05, { dx: 0, dy: 0 }); }
@@ -214,6 +214,25 @@ var P4 = ['tank', 'healer', 'mage', 'ranger'], solo = 0, wins3 = {};
   for (var j = 0; j < 90; j++) { g.step(dt, { dx: 1, dy: -1 }); if (g.p.y > prev.y + 1e-9 || g.p.x < prev.x - 1e-9) back++; prev = { x: g.p.x, y: g.p.y }; }
   assert.strictEqual(back, 0, 'sliding along a wall has no back-steps'); assert(g.p.y < 900 - 100 && g.p.x <= 400 - 8 + 1e-6, 'you slide up along the wall');
   console.log('diagonal walking tests OK');
+})();/* the main story, the tracked quest, the guide and the world map */
+(function () {
+  var assert = require('assert'), C7 = require('./core.js'), E = C7.ED, Q = E.quests, g = new C7.Game(null); g.log = function () { }; g.persist = function () { };
+  var story = Object.keys(Q).filter(function (k) { return Q[k].kind === 'Story'; }), chs = {}; story.forEach(function (k) { chs[Q[k].ch] = 1; assert(Q[k].offer.length && Q[k].steps.length && Q[k].rw, k + ' is complete'); });
+  assert(story.length >= 8 && story.length <= 12 && Object.keys(chs).length >= 3 && story.filter(function (k) { return Q[k].chT; }).length >= 3, 'a main story of 8-12 quests in 3-4 chapters with title cards');
+  g.qStart('M1'); assert.strictEqual(g.sv.track, 'M1', 'a started main quest is tracked'); assert(g.chapterCard && g.chapterCard.n === 1, 'chapter 1 shows its title card');
+  var wp = g.waypoint(); assert(wp && wp.final && wp.zone === 'town' && /Brenn/.test(wp.label) && wp.dist > 0, 'tracking sets a waypoint on the NPC');
+  var npcPos = E.npcHome('brenn'); assert(Math.abs(wp.x - npcPos.x) < 80, 'the waypoint is at the NPC');
+  g.sv.quests.M1.s = 1; wp = g.waypoint(); assert(!wp.final && wp.exit && wp.exit.to === 'ashfield', 'the jackals are in Ashfield: the guide points to the south gate'); assert(Math.abs(wp.x - (wp.exit.x + wp.exit.w / 2)) < 1, 'the waypoint sits on that exit');
+  g.setZone('ashfield'); wp = g.waypoint(); assert(wp.final && wp.zone === 'ashfield', 'in Ashfield the guide points to the jackals themselves');
+  /* a target two zones away */
+  g.sv.quests.M8 = { s: 0, n: 0 }; g.setTrack('M8'); assert.deepStrictEqual(E.zonePath('ashfield', 'scorch').map(function (e) { return e.to; }), ['town', 'whisper', 'scorch'], 'the zone graph path');
+  g.setZone('ashfield'); wp = g.waypoint(); assert.strictEqual(wp.exit.to, 'town', 'from Ashfield the way to the Dark Cave starts at the west road'); assert.strictEqual(wp.path.length, 3);
+  g.setZone('town'); wp = g.waypoint(); assert.strictEqual(wp.exit.to, 'whisper', 'from town: the north gate'); assert(wp.sealed, 'the gate is sealed until Light the Ward is done'); g.sv.quests.M2 = { done: 1 }; assert(!g.waypoint().sealed);
+  g.setZone('whisper'); assert.strictEqual(g.waypoint().exit.to, 'scorch', 'from the forest: the east pass'); g.setZone('scorch'); assert(g.waypoint().final, 'in the pass the guide points at the cave');
+  assert(g.setTrack('M8') && g.sv.track === 'M8' && !g.setTrack('nope'), 'one tracked quest at a time'); g.qComplete('M8'); assert.notStrictEqual(g.sv.track, 'M8', 'a finished quest is no longer tracked');
+  assert.deepStrictEqual(Object.keys(E.world).sort(), Object.keys(E.zones).sort(), 'the world map lists every zone'); Object.keys(E.world).forEach(function (z) { assert(E.world[z].w > 0 && E.zones[z].name, z + ' has a place on the map'); });
+  assert(g.questMarker && story.length, 'markers'); var n = g.npcs.length ? g.npcs[0] : null; g.setZone('town'); g.sv.quests = {}; var elder = g.npcs.filter(function (x) { return x.npcId === 'elder'; })[0]; assert.strictEqual(g.questMarker(elder), '\u2605', 'the elder shows the gold main-story star');
+  console.log('main story, tracking and world map tests OK');
 })();console.log('bodies closer than 60% of their radii: ' + deep + ' of ' + total + ' checks');
 var assert = require('assert');
 assert(deep / total < 0.01, 'too much overlap');
