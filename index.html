@@ -21,7 +21,10 @@
       <div><label>Main <select id="mainsel"></select></label> <label>Sub <select id="subsel"></select></label> <button id="jobbtn">Set</button></div>
       <div class="sub" id="joblv"></div></div>
     <div class="mrow"><b>Gear</b><div class="sub" id="gear"></div></div>
-    <div class="mrow"><b>Sound</b> <input type="range" id="vol" min="0" max="100"> <button id="mutebtn">Mute (M)</button></div>
+    <div class="mrow"><b>Sound</b> <button id="mutebtn">Mute (M)</button>
+      <div class="srow"><label>Master</label><input type="range" id="vol" min="0" max="100"></div>
+      <div class="srow"><label>Music</label><input type="range" id="musvol" min="0" max="100"></div>
+      <div class="srow"><label>Effects</label><input type="range" id="fxvol" min="0" max="100"></div></div>
     <div class="mrow"><button id="engbtn">Engage (F)</button> <button id="tabbtn">Next target (Tab)</button> <button id="tonbtn">Tonic (H)</button> <button id="resetbtn" title="Erase save">New game</button></div>
     <div class="sub">Drag any window by its title bar. Positions are saved.</div>
   </div>
@@ -31,6 +34,7 @@
 <script src="assets/manifest.js"></script>
 <script src="sprites.js"></script>
 <script src="render2d.js"></script>
+<script src="tracks.js"></script>
 <script src="audio.js"></script>
 <script src="game.js"></script>
 </body>

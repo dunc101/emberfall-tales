@@ -31,7 +31,9 @@
   /* sound: audio may only start after a user gesture */
   ['mousedown', 'keydown'].forEach(function (ev) { window.addEventListener(ev, function () { Snd.start(); }, true); });
   document.addEventListener('click', function (e) { if (e.target.tagName === 'BUTTON') Snd.play('click'); });
-  $('vol').value = Math.round(Snd.vol() * 100); $('vol').oninput = function () { Snd.start(); Snd.setVol(this.value / 100); }; $('mutebtn').textContent = Snd.muted() ? 'Unmute (M)' : 'Mute (M)';
+  $('vol').value = Math.round(Snd.vol() * 100); $('vol').oninput = function () { Snd.start(); Snd.setVol(this.value / 100); };
+  $('musvol').value = Math.round(Snd.mus() * 100); $('musvol').oninput = function () { Snd.start(); Snd.setMus(this.value / 100); };
+  $('fxvol').value = Math.round(Snd.fx() * 100); $('fxvol').oninput = function () { Snd.start(); Snd.setFx(this.value / 100); Snd.play('hit'); }; $('mutebtn').textContent = Snd.muted() ? 'Unmute (M)' : 'Mute (M)';
   var md = null, stepT = 0, lastX = 0, lastY = 0;
   function cpos(e) { var r = cv.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; }
   cv.addEventListener('contextmenu', function (e) { e.preventDefault(); });
@@ -131,9 +133,24 @@
     var top = 0, mine = m.hate[g.p.id] || 0, k; for (k in m.hate) top = Math.max(top, m.hate[k]);
     return !top ? 'none' : (mine >= top ? 'TOP (it hunts you)' : Math.round(mine / top * 100) + '% of top');
   }
+  /* music follows the situation: field / camp / battle / boss; a fanfare plays after a win */
+  var won = false, mCur = 'field', mCand = 'field', mT = 0;
+  function musicTick(dt) {
+    var fight = false, boss = false, p = g.p;
+    g.mons.forEach(function (m) { if (!m.dead && Object.keys(m.hate).length) { fight = true; if (m.kind === 'boss') boss = true; } });
+    if (p.engaged && p.tgt && !p.tgt.dead) { fight = true; if (p.tgt.kind === 'boss') boss = true; }
+    var w = fight ? (boss ? 'boss' : 'battle') : (g.inCamp() ? 'camp' : 'field');
+    if (w !== mCand) { mCand = w; mT = 0; } else mT += dt;
+    var leaving = (mCur === 'battle' || mCur === 'boss') && (w === 'field' || w === 'camp');
+    if (mCand !== mCur && mT >= (leaving ? 1.4 : (w === 'battle' || w === 'boss') ? 0.1 : 0.8)) {
+      if (leaving && won) { Snd.victory(); won = false; }
+      if (w === 'battle' || w === 'boss') won = false;
+      Snd.music(w); mCur = w;
+    }
+  }
   function renderLog() {
     var n = g.logN - rendered; if (n <= 0) return; var el = $('log'), arr = g.logs.slice(-Math.min(n, g.logs.length));
-    arr.forEach(function (l) { if (l.type === 'level' && /LEVEL UP/.test(l.msg)) Snd.play('level'); else if (l.type === 'win' && /defeated/.test(l.msg)) Snd.play('death'); var d = document.createElement('div'); d.className = l.type; d.textContent = '[' + Math.floor(l.t) + 's] ' + l.msg; el.appendChild(d); });
+    arr.forEach(function (l) { if (l.type === 'win' && /defeated/.test(l.msg)) won = true; else if (/black out/.test(l.msg)) won = false; if (l.type === 'level' && /LEVEL UP/.test(l.msg)) Snd.play('level'); else if (l.type === 'win' && /defeated/.test(l.msg)) Snd.play('death'); var d = document.createElement('div'); d.className = l.type; d.textContent = '[' + Math.floor(l.t) + 's] ' + l.msg; el.appendChild(d); });
     rendered = g.logN; while (el.children.length > 250) el.removeChild(el.firstChild); el.scrollTop = el.scrollHeight;
   }
 
@@ -195,7 +212,7 @@
     if (!R3.ready) { R3.frame(dt, true, false); requestAnimationFrame(frame); return; }
     if (shot) { dt = 1 / 60; for (var i = 0; i < 600 && !frozen; i++) sim(dt, false); }
     if (at) for (var j = 0; j < 100 && atState < 2 && !g.p.dead; j++) sim(0.1, false);
-    sim(dt, true); hud(); updatePanels(); renderLog();
+    musicTick(dt); sim(dt, true); hud(); updatePanels(); renderLog();
     requestAnimationFrame(frame);
   }  /* ?autotest : scripted melee fight used by the headless check */
   function autotest() {

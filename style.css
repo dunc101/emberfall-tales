@@ -40,3 +40,5 @@ button:hover { background: rgba(70, 92, 170, .9); } button:disabled { opacity: .
 #log div.magic { color: #8fb4ff; } #log div.ws { color: #ffd27a; } #log div.chain { color: #ff9a3c; font-weight: bold; }
 #log div.win { color: #7fe0e0; } #log div.level { color: #ffe84a; font-weight: bold; } #log div.loot { color: #e0a8ff; }
 #log div.sys { color: #9aa6c8; } #log div.info { color: #b0b8d4; }
+
+.srow { display: flex; align-items: center; gap: 8px; margin: 3px 0; } .srow label { width: 56px; color: #9fb4e8; } .srow input { flex: 1; }
