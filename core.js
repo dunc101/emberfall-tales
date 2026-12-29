@@ -333,8 +333,10 @@
     var combat = this.inCombat();
     /* player movement */
     if (input && (input.dx || input.dy) && !p.dead) {
-      var l = Math.hypot(input.dx, input.dy); p.x += input.dx / l * p.spd * dt; p.y += input.dy / l * p.spd * dt; p.face = Math.atan2(input.dy, input.dx);
-      p.x = Math.max(12, Math.min(this.Z.W - 12, p.x)); p.y = Math.max(40, Math.min(this.Z.H - 12, p.y)); this.block(p);
+      var l = Math.hypot(input.dx, input.dy); p.face = Math.atan2(input.dy, input.dx);
+      /* the diagonal is normalised (same speed as a straight walk); each axis is moved and pushed out of walls on its own, so you slide along a wall without jitter */
+      p.x += input.dx / l * p.spd * dt; p.x = Math.max(12, Math.min(this.Z.W - 12, p.x)); this.block(p);
+      p.y += input.dy / l * p.spd * dt; p.y = Math.max(40, Math.min(this.Z.H - 12, p.y)); this.block(p);
       if (p.cast) { p.cast = null; this.log('Casting interrupted by movement.', 'sys'); }
     }
     if (p.dest && !p.dead) {

@@ -254,7 +254,8 @@
   function vis(e) { var o = ents[e.id]; if (!o) o = ents[e.id] = { e: e, dir: 2, hurt: 0, atk: 0, atkDur: 0.45, cast: 0, castDur: 0.45, rel: 0, face: null, lx: e.x, ly: e.y, ph: 0, mv: false, dead: 0, st: Math.random() * 3, born: (e.team === 'p' && !e.isPlayer && R3.ready) ? 0.6 : 0, mode: 'sheathed', mt: 0, lv: 0, lvTot: 1, pv: null, oflash: 0, ofc: null }; return o; }
   function stepEnt(o, dt) {
     var e = o.e, dx = e.x - o.lx, dy = e.y - o.ly; o.lx = e.x; o.ly = e.y;
-    o.mv = Math.hypot(dx, dy) > 0.15; if (o.mv) { o.ph += dt * (e.team === 'm' ? 6 : 11); o.mdir = [dx, dy]; }
+    var moving = Math.hypot(dx, dy) > 0.15, wasMv = o.mv; o.mvT = moving ? 0.1 : Math.max(0, (o.mvT || 0) - dt); o.mv = o.mvT > 0; /* a short grace keeps the walk cycle running through one slow frame */
+    if (moving) { o.ph += dt * (e.team === 'm' ? 6 : 11); o.mdir = wasMv && o.mdir ? [o.mdir[0] * 0.6 + dx * 0.4, o.mdir[1] * 0.6 + dy * 0.4] : [dx, dy]; } o.wasMv = wasMv;
     o.hurt = Math.max(0, o.hurt - dt); o.atk = Math.max(0, o.atk - dt); o.cast = Math.max(0, o.cast - dt); o.rel = Math.max(0, o.rel - dt); o.lv = Math.max(0, o.lv - dt); o.oflash = Math.max(0, o.oflash - dt); o.born = Math.max(0, o.born - dt);
     if (o.pv) { o.pv.t += dt; if (o.pv.kind === 'provoke') [0.04, 0.22, 0.40].forEach(function (at, hi) { if (!o.pv['h' + hi] && o.pv.t >= at) { o.pv['h' + hi] = 1; burst(e.x, e.y, 26, 5, ['#ffffff', '#ffd060'], { sp: 34, up: 24, life: 0.25, s: 2 }); burst(e.x - 8, e.y + 2, 1, 4, ['#c8a870', '#a88858'], { sp: 40, up: 26, life: 0.45, s: 2, g: 60 }); burst(e.x + 8, e.y + 2, 1, 4, ['#c8a870', '#a88858'], { sp: 40, up: 26, life: 0.45, s: 2, g: 60 }); shake = Math.max(shake, 1.5); } }); if (o.pv.t >= o.pv.dur) o.pv = null; }
     if (e.team !== 'm') {
@@ -267,8 +268,8 @@
     if (e.cast && e.cast.dst) fx = [e.cast.dst.x, e.cast.dst.y]; else if (o.atk > 0 || o.cast > 0 || o.rel > 0 || o.pv) fx = o.face; else if (e.engaged && e.tgt) fx = [e.tgt.x, e.tgt.y];
     else if (e.team === 'm') { var best = null, bh = 0; Object.keys(e.hate).forEach(function (id) { if (e.hate[id] > bh) { bh = e.hate[id]; best = id; } }); if (best) { g.party().forEach(function (m) { if (m.id == best) fx = [m.x, m.y]; }); } }
     else if (!e.isPlayer && e.tgtv) fx = [e.tgtv.x, e.tgtv.y];
-    if (o.mv && !(fx && (e.engaged || o.atk > 0))) o.dir = dirOf(o.mdir[0], o.mdir[1]); else if (fx) o.dir = dirOf(fx[0] - e.x, fx[1] - e.y);
-    if (e.team === 'n') { if (o.mv) o.dir = dirOf(o.mdir[0], o.mdir[1]); else if (e.fdir != null) o.dir = e.fdir; }
+    if (o.mv && !(fx && (e.engaged || o.atk > 0))) o.dir = ED.faceHys(o.mdir[0], o.mdir[1], o.dir, o.wasMv); else if (fx) o.dir = dirOf(fx[0] - e.x, fx[1] - e.y);
+    if (e.team === 'n') { if (o.mv) o.dir = ED.faceHys(o.mdir[0], o.mdir[1], o.dir, o.wasMv); else if (e.fdir != null) o.dir = e.fdir; }
     if (e.dead) o.dead += dt; else o.dead = 0;
   }
   function shadow(x, y, rx) { ctx.globalAlpha = 0.3; ctx.fillStyle = '#000'; for (var r = -3; r <= 3; r++) { var w = Math.round(rx * Math.sqrt(1 - r * r / 16)); ctx.fillRect(x - w, y + r, w * 2, 1); } ctx.globalAlpha = 1; }
@@ -339,7 +340,8 @@
     Object.keys(ents).forEach(function (id) { if (!live[id]) delete ents[id]; });
     if (!frozen) {
       stepFx(dt);
-      var tx = p.x - W / 2, ty = p.y - 10 - H / 2; cam.x += (tx - cam.x) * Math.min(1, dt * 7); cam.y += (ty - cam.y) * Math.min(1, dt * 7); clampCam();
+      /* the camera sits on a whole pixel of the player's whole-pixel position, so the two never shimmer against each other; big jumps ease in */
+      var tx = Math.round(p.x - W / 2), ty = Math.round(p.y - 10 - H / 2), kx = Math.abs(tx - cam.x) > 90 ? Math.min(1, dt * 10) : 1, ky = Math.abs(ty - cam.y) > 90 ? Math.min(1, dt * 10) : 1; cam.x += (tx - cam.x) * kx; cam.y += (ty - cam.y) * ky; clampCam();
       all.forEach(function (e) { if (e.cast && !e.dead) { var c = CAST_COL[e.cast.id] || '#fff'; if (rnd() < 0.5) P({ x: e.x + (rnd() - 0.5) * 22, y: e.y + (rnd() - 0.5) * 8, z: rnd() * 8, vz: 30 + rnd() * 20, life: 0.5, col: c, s: 2 }); } });
       dustT -= dt; if (ents[p.id] && ents[p.id].mv && dustT <= 0) { dustT = 0.16; burst(p.x, p.y + 1, 1, 2, ['#c8a870', '#a88858'], { sp: 14, up: 12, life: 0.35, s: 2, g: 40 }); }
       if (marker) { marker.t += dt; if (!p.dest || marker.t > 6) marker = null; }
@@ -370,7 +372,7 @@
       if (it.c) { drawCrit(it.c, cx, cy); return; }
       if (it.fo) { var fi = fountainImg(Math.floor(g.t * 2) % 2); ctx.drawImage(fi, Math.round(Z.fountain.x - cx - 48), Math.round(Z.fountain.y - cy - 62)); return; }
       if (it.s) { var s = it.s, img = s.k === 'tree' ? SP.tree[s.i] : s.k === 'deco' ? SP.deco(s.d) : SP.rock[s.i]; ctx.drawImage(img, Math.round(s.x - cx - img.width / 2), Math.round(s.y - cy - img.height + 3)); if (s.k === 'deco' && (s.d === 'lamp' || s.d === 'torch')) { ctx.globalAlpha = 0.13 + 0.06 * Math.sin(g.t * 9 + s.x) + 0.03 * Math.sin(g.t * 23 + s.y); disc(Math.round(s.x - cx), Math.round(s.y - cy - (s.d === 'lamp' ? 30 : 24)), 22, 15, '#ffb050'); ctx.globalAlpha = 0.1; disc(Math.round(s.x - cx), Math.round(s.y - cy - (s.d === 'lamp' ? 30 : 24)), 11, 8, '#fff0b0'); ctx.globalAlpha = 1; } return; }
-      var e = it.o.e, x = e.x - cx, y = e.y - cy; if (e.team === 'm') drawMon(it.o, x, y); else drawChar(it.o, x, y);
+      var e = it.o.e, x = Math.round(e.x) - cx, y = Math.round(e.y) - cy; if (e.team === 'm') drawMon(it.o, x, y); else drawChar(it.o, x, y);
     });
     if (p.engaged && t && !t.dead) { var ax = Math.round(t.x - cx), ay = Math.round(t.y - cy - R3.headH(t) - 14 + Math.sin(g.t * 6) * 3); for (var q = 0; q < 8; q++) { ctx.fillStyle = '#300808'; ctx.fillRect(ax - (8 - q) - 1, ay + q, (8 - q) * 2 + 3, 1); } for (var q2 = 0; q2 < 7; q2++) { ctx.fillStyle = q2 < 2 ? '#ff7050' : '#ff2020'; ctx.fillRect(ax - (7 - q2), ay + q2 + 1, (7 - q2) * 2 + 1, 1); } }
     drawLv(cx, cy);

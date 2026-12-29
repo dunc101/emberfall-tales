@@ -140,4 +140,11 @@ ED.xpNeed = function (lv) { return Math.round(30 * Math.pow(lv, 1.55)); };
 /* scrolls (spells) and manuals (abilities, weapon skills): reading one teaches the skill if one of your jobs can use it */
 Object.keys(ED.abil).forEach(function (k) { var a = ED.abil[k]; if (!ED.jobs[a.job]) return; ED.items[(a.kind === 'spell' ? 'scroll_' : 'manual_') + k] = { n: (a.kind === 'spell' ? 'Scroll: ' : 'Manual: ') + a.n, learn: k, book: 1 }; });
 Object.keys(ED.ws).forEach(function (k) { var w = ED.ws[k]; if (k === 'bash' || k === 'pierce') return; ED.items['manual_' + k] = { n: 'Manual: ' + w.n, learn: k, book: 1 }; });
+/* which way a walker faces: 0 up, 1 left, 2 down, 3 right. Starting to walk, horizontal wins on a diagonal; while walking, the facing only changes
+   when the other axis clearly dominates (35% more), so a diagonal never flips between two sprites frame to frame */
+ED.faceHys = function (dx, dy, cur, wasMoving) {
+  var ax = Math.abs(dx), ay = Math.abs(dy), horiz = ax >= ay * (wasMoving ? (cur === 1 || cur === 3 ? 0.74 : 1.35) : 0.9);
+  if (!horiz && wasMoving && (cur === 0 || cur === 2)) return dy < 0 ? 0 : 2;
+  return horiz ? (dx < 0 ? 1 : 3) : (dy < 0 ? 0 : 2);
+};
 if (typeof module !== 'undefined') module.exports = ED;

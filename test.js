@@ -196,6 +196,24 @@ var P4 = ['tank', 'healer', 'mage', 'ranger'], solo = 0, wins3 = {};
   ['WAR', 'WHM', 'BLM', 'THF'].forEach(function (j) { g.sv.main = j; g.recalc(true); var before = g.calcStats({}); for (var k in g.sv.gear) delete g.sv.gear[k]; var spec = g.lookSpec(); assert.strictEqual(spec.base, j, 'the look carries the base outfit of ' + j); assert(!spec.body && !spec.legs && !spec.feet, 'empty slots leave room for the base pieces'); assert(E.baseOutfit[j].pants && E.baseOutfit[j].shoes, 'base legs and feet exist'); });
   assert.strictEqual(Object.keys(E.baseOutfit.WAR).filter(function (k) { return ['hp', 'mp', 'def', 'atk', 'str'].indexOf(k) >= 0; }).length, 0, 'the base outfit has no stats');
   console.log('base outfit tests OK');
+})();/* walking diagonally (Up + Right held for 2 s): constant speed, no back-steps, and the facing changes at most once even with noisy per-frame moves */
+(function () {
+  var assert = require('assert'), C6 = require('./core.js'), E = C6.ED, g = new C6.Game(null); g.log = function () { }; g.setZone('ashfield'); g.mons = []; g.trusts = []; g.p.x = 200; g.p.y = 900; g.p.dest = null; g.lineCd = 99;
+  var dt = 1 / 60, face = 2, changes = 0, naive = 0, lastNv = null, md = null, moved = false, prev = { x: g.p.x, y: g.p.y }, steps = [];
+  for (var i = 0; i < 120; i++) {
+    g.step(dt, { dx: 1, dy: -1 }); var ddx = g.p.x - prev.x, ddy = g.p.y - prev.y; prev = { x: g.p.x, y: g.p.y };
+    assert(ddx >= 0 && ddy <= 0, 'no back-steps at frame ' + i); steps.push(Math.hypot(ddx, ddy));
+    var n = i % 2 ? 1.12 : 0.9, nx = ddx * n, ny = ddy / n; md = md ? [md[0] * 0.6 + nx * 0.4, md[1] * 0.6 + ny * 0.4] : [nx, ny]; var nf = E.faceHys(md[0], md[1], face, moved); var nv = Math.abs(nx) > Math.abs(ny); if (nv !== lastNv) naive++; lastNv = nv; /* naive facing would flip every frame */
+    if (nf !== face) { changes++; face = nf; } moved = true;
+  }
+  assert(changes <= 1, 'the facing changes at most once, not ' + changes); assert(naive > 50, 'the noise really would flip a naive facing');
+  steps.forEach(function (s) { assert(Math.abs(s - g.p.spd * dt) < 1e-6, 'diagonal speed equals straight speed'); });
+  assert(Math.abs(g.p.x - 200 - g.p.spd * 2 / Math.SQRT2) < 1e-3, 'two seconds of walking cover the right distance');
+  /* along a wall: each axis resolves on its own, so you slide and never jump back */
+  var Z = g.Z; Z.solids = [{ x: 400, y: 0, w: 40, h: 2000 }]; g.p.x = 300; g.p.y = 900; prev = { x: g.p.x, y: g.p.y }; var back = 0;
+  for (var j = 0; j < 90; j++) { g.step(dt, { dx: 1, dy: -1 }); if (g.p.y > prev.y + 1e-9 || g.p.x < prev.x - 1e-9) back++; prev = { x: g.p.x, y: g.p.y }; }
+  assert.strictEqual(back, 0, 'sliding along a wall has no back-steps'); assert(g.p.y < 900 - 100 && g.p.x <= 400 - 8 + 1e-6, 'you slide up along the wall');
+  console.log('diagonal walking tests OK');
 })();console.log('bodies closer than 60% of their radii: ' + deep + ' of ' + total + ' checks');
 var assert = require('assert');
 assert(deep / total < 0.01, 'too much overlap');
