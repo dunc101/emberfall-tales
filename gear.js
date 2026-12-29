@@ -106,13 +106,12 @@
 
   /* ---------- the base outfit: what each job wears under its gear (no stats) ---------- */
   ED.baseOutfit = {
-    WAR: { c: 'white', tunic: '#a07040', pants: '#7a5230', shoes: '#4a3018', belt: '#3a2412' },
-    WHM: { c: 'white', tunic: null, pants: '#e4dfcf', shoes: '#a89878', belt: '#b8a888' },
-    BLM: { c: 'purple', tunic: '#7a5a9a', pants: '#3a2a4a', shoes: '#2a1c34', belt: '#4a3a5a' },
-    THF: { c: 'light_gray', tunic: '#8a8a96', pants: '#4a4a54', shoes: '#33333c', belt: '#2a2a30', hood: '#6a6a76' },
-    PLD: { c: 'blue', tunic: '#6a8ad0', pants: '#4a5a7a', shoes: '#33405a', belt: '#c8c8d8' }
-  };
-  /* ---------- who can wear what ---------- */
+    WAR: { tunic: '#a07040', pants: '#7a5230', shoes: '#4a3018', belt: '#5a3a1c' },
+    WHM: { tunic: '#f4eedc', pants: '#e4dfcf', shoes: '#a89878', belt: '#c8b890' },
+    BLM: { tunic: '#6a4a8a', pants: '#3a2a4a', shoes: '#2a1c34', belt: '#4a3466' },
+    THF: { tunic: '#8a8a96', pants: '#4a4a54', shoes: '#33333c', belt: '#2a2a30', hood: '#6a6a76' },
+    PLD: { tunic: '#6a8ad0', pants: '#4a5a7a', shoes: '#33405a', belt: '#4a5a8a' }
+  };  /* ---------- who can wear what ---------- */
   ED.jobTag = function (it) { return it.jobs === ALL || !it.jobs ? 'All jobs' : it.jobs.replace(/ /g, '/'); };
   ED.reqTag = function (it) { return 'Lv ' + (it.lv || 1) + ' ' + (it.jobs === ALL || !it.jobs ? 'All jobs' : it.jobs.replace(/ /g, '/')); };
   ED.canWear = function (it, job, lv) { return !!it && (!it.jobs || it.jobs === ALL || it.jobs.split(' ').indexOf(job) >= 0) && lv >= (it.lv || 1); };

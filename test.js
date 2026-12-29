@@ -191,7 +191,7 @@ var P4 = ['tank', 'healer', 'mage', 'ranger'], solo = 0, wins3 = {};
 })();/* base outfit: with every slot empty each job still wears a tunic, pants and shoes; they have no stats */
 (function () {
   var assert = require('assert'), C5 = require('./core.js'), E = C5.ED, g = new C5.Game(null); g.log = function () { }; var seen = {};
-  ['WAR', 'WHM', 'BLM', 'THF', 'PLD'].forEach(function (j) { var b = E.baseOutfit[j]; assert(b && b.c && b.pants && b.shoes && b.belt, j + ' has a base tunic, pants, shoes and belt'); seen[[b.c, b.tunic, b.pants].join()] = 1; });
+  ['WAR', 'WHM', 'BLM', 'THF', 'PLD'].forEach(function (j) { var b = E.baseOutfit[j]; assert(b && b.tunic && b.pants && b.shoes && b.belt, j + ' has a base tunic, pants, shoes and belt'); seen[[b.tunic, b.pants].join()] = 1; });
   assert.strictEqual(Object.keys(seen).length, 5, 'each job has its own base colors');
   ['WAR', 'WHM', 'BLM', 'THF'].forEach(function (j) { g.sv.main = j; g.recalc(true); var before = g.calcStats({}); for (var k in g.sv.gear) delete g.sv.gear[k]; var spec = g.lookSpec(); assert.strictEqual(spec.base, j, 'the look carries the base outfit of ' + j); assert(!spec.body && !spec.legs && !spec.feet, 'empty slots leave room for the base pieces'); assert(E.baseOutfit[j].pants && E.baseOutfit[j].shoes, 'base legs and feet exist'); });
   assert.strictEqual(Object.keys(E.baseOutfit.WAR).filter(function (k) { return ['hp', 'mp', 'def', 'atk', 'str'].indexOf(k) >= 0; }).length, 0, 'the base outfit has no stats');

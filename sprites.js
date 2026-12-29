@@ -18,9 +18,11 @@
 
   /* ---------- LPC character sheets ---------- */
   SP.load = function (done) {
+    var SHIRT = 'torso/clothes/longsleeve/longsleeve/male/';
     var imgs = {}, pending = 0, bad = 0;
     function get(src) { if (imgs[src]) return imgs[src]; var im = new Image(); pending++; im.onload = function () { if (!--pending) build(); }; im.onerror = function () { bad++; if (!--pending) build(); }; im.src = 'assets/lpc/' + src; return (imgs[src] = im); }
     Object.keys(LPC_CHARS).forEach(function (k) { anims(k).forEach(function (a) { LPC_CHARS[k][a].forEach(function (l) { get(l[1]); }); }); });
+    ['walk', 'slash', 'spellcast', 'hurt'].forEach(function (a) { get(SHIRT + a + '.png'); });
     /* draw a list of [z, path, tint?] layers into one animation strip (rows: up, left, down, right; hurt has one row) */
     function compose(layers, a) {
       var fr = SP.FR[a], rows = a === 'hurt' ? 1 : 4, F = 64;
@@ -41,7 +43,7 @@
       return { c: c, F: F, n: fr, rows: rows };
     }
     /* every layer path the manifest knows, per animation: the parts bin for gear looks */
-    function bin() { SP.pool = {}; Object.keys(LPC_CHARS).forEach(function (k) { anims(k).forEach(function (a) { var P = SP.pool[a] = SP.pool[a] || {}; LPC_CHARS[k][a].forEach(function (l) { P[l[1]] = l[0]; }); }); }); }
+    function bin() { SP.pool = {}; ['walk', 'walkw', 'slash', 'spellcast', 'hurt'].forEach(function (a) { (SP.pool[a] = SP.pool[a] || {})[SHIRT + (a === 'walkw' ? 'walk' : a) + '.png'] = 30; }); Object.keys(LPC_CHARS).forEach(function (k) { anims(k).forEach(function (a) { var P = SP.pool[a] = SP.pool[a] || {}; LPC_CHARS[k][a].forEach(function (l) { P[l[1]] = l[0]; }); }); }); }
     var PLAYER_BASE = ['body/bodies/male', 'head/heads/human/male', 'eyes/human/adult/default'], TPL = { staff: 'WHM', sword: 'WAR', dagger: 'THF', mace: 'WAR', none: 'WAR' };
     /* the player's look: layers chosen by equipped gear. spec = { weapon, sub, head, body, legs, feet } each { p: path prefix, c: colour, t: tint } or null */
     SP.look = function (spec) {
@@ -58,7 +60,7 @@
         if (bo) {
           if (!spec.feet) add('feet/boots/basic/male', null, bo.shoes);
           if (!spec.legs) add('legs/pants/male', null, bo.pants);
-          if (!spec.body) { add('torso/clothes/robe/female', bo.c, bo.tunic, 0, 46); add('torso/clothes/robe/female', bo.c, bo.belt, 38, 42, 0.5); }
+          if (!spec.body) { add(SHIRT, null, bo.tunic); add(SHIRT, null, bo.belt, 40, 42, 0.5); }
           if (!spec.head && bo.hood) add('hat/cloth/hood/adult', null, bo.hood);
         }
         ['feet', 'legs', 'body', 'head', 'weapon', 'sub'].forEach(function (s) { if (spec[s]) add(spec[s].p, spec[s].c, spec[s].t); });
