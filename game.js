@@ -466,7 +466,7 @@
       if (keys.q) R3.rotate(-1.8 * dt); if (keys.e) R3.rotate(1.8 * dt);
       g.step(dt, { dx: Math.cos(yw) * kx - Math.sin(yw) * ky, dy: -Math.sin(yw) * kx - Math.cos(yw) * ky });
       if (at) autotest();
-      if (shot === 'party' || shot === 'levelup' || shot === 'provoke' || shot === 'tip' || shot === 'town' || shot === 'shop' || shot === 'inv' || shot === 'zone' || shot === 'equip' || shot === 'looks') shotScript2(); else if (shot) shotScript();
+      if (shot === 'party' || shot === 'levelup' || shot === 'provoke' || shot === 'tip' || shot === 'town' || shot === 'shop' || shot === 'inv' || shot === 'zone' || shot === 'equip' || shot === 'looks' || shot === 'baseoutfit') shotScript2(); else if (shot) shotScript();
     }
     stepT -= dt; if (Math.hypot(g.p.x - lastX, g.p.y - lastY) > 0.5) { if (stepT <= 0) { Snd.play('step'); stepT = 0.38; } } lastX = g.p.x; lastY = g.p.y;
     handleEvents(); R3.frame(dt, frozen, !render);
@@ -498,6 +498,15 @@
       }
       if (shotN === 6) { toggleEquip(true); eqSel = 'sub'; eqPrev = { slot: 'sub', id: 'iron_shield' }; eqSig = ''; renderEquip(); }
       if (shotN === 40) { frozen = true; document.title = 'SHOT READY'; } return;
+    }
+    if (shot === 'baseoutfit') {
+      if (shotN === 6) {
+        var bx = document.createElement('div'); bx.className = 'looks'; document.body.appendChild(bx);
+        var WJ = [['Warrior', 'WAR'], ['White Mage', 'WHM'], ['Black Mage', 'BLM'], ['Thief', 'THF'], ['Paladin', 'PLD']];
+        WJ.forEach(function (j) { var d = document.createElement('div'), c = document.createElement('canvas'); c.width = 224; c.height = 224; d.appendChild(c); d.appendChild(document.createTextNode(j[0] + ': nothing equipped')); bx.appendChild(d); drawDoll(c, g.lookSpec({}, true, j[1]), 3.5); });
+        var d2 = document.createElement('div'), c2 = document.createElement('canvas'); c2.width = 224; c2.height = 224; d2.appendChild(c2); d2.appendChild(document.createTextNode('Warrior: gear over the base outfit')); bx.appendChild(d2); drawDoll(c2, g.lookSpec({ weapon: 'steel_sword', sub: 'iron_shield', head: 'iron_helm', body: 'iron_plate', feet: 'iron_boots' }, true, 'WAR'), 3.5);
+      }
+      if (shotN === 20) { frozen = true; document.title = 'SHOT READY'; } return;
     }
     if (shot === 'looks') {
       if (shotN === 6) {

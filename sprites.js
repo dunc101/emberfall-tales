@@ -28,7 +28,12 @@
       var c = cv(F * fr, F * rows), g = c.getContext('2d');
       layers.forEach(function (l) {
         var im = imgs[l[1]]; if (!im || !im.width) return; var f = im.height / rows, cols = Math.round(im.width / f), src = im;
-        if (l[2]) { src = cv(im.width, im.height); var tg = src.getContext('2d'); tg.drawImage(im, 0, 0); tg.globalCompositeOperation = 'multiply'; tg.fillStyle = l[2]; tg.fillRect(0, 0, im.width, im.height); tg.globalCompositeOperation = 'destination-in'; tg.drawImage(im, 0, 0); }
+        if (l[2] || l[3] != null) {
+          src = cv(im.width, im.height); var tg = src.getContext('2d'); tg.drawImage(im, 0, 0);
+          if (l[2]) { tg.globalCompositeOperation = 'multiply'; tg.fillStyle = l[2]; tg.fillRect(0, 0, im.width, im.height); tg.globalCompositeOperation = 'destination-in'; tg.drawImage(im, 0, 0); tg.globalCompositeOperation = 'source-over'; }
+          /* l[3], l[4]: keep only the rows y0..y1 of every frame (a tunic is a robe cut off at the hips, a belt is a thin band of it) */
+          if (l[3] != null) for (var cr = 0; cr < rows; cr++) for (var cq = 0; cq < cols; cq++) { tg.clearRect(cq * f, cr * f, f, l[3]); tg.clearRect(cq * f, cr * f + l[4], f, f - l[4]); }
+        }
         /* a layer cell may be bigger than 64 (oversize weapons); 'walk' oversize layers have 8 columns (no stand frame), so shift them by one */
         if (f === F && cols === fr) g.drawImage(src, 0, 0);
         else for (var r = 0; r < rows; r++) for (var q = 0; q < fr; q++) { var sc = cols === fr ? q : Math.max(0, q - 1); g.drawImage(src, sc * f, r * f, f, f, q * F + (F - f) / 2, r * F + (F - f) / 2, f, f); }
@@ -45,9 +50,17 @@
       var sh = SP.sheets[key] = { atk: tpl.atk, stance: tpl.stance, draw: tpl.draw, snd: tpl.snd, glow: tpl.glow };
       ['walk', 'walkw', 'slash', 'spellcast', 'hurt'].forEach(function (a) {
         var P = SP.pool[a] || {}, out = [];
-        function add(p, c, t) { Object.keys(P).forEach(function (path) { if (path.indexOf(p) === 0 && (!c || path.slice(-c.length - 4) === c + '.png')) out.push([P[path], path, t || null]); }); }
+        function add(p, c, t, y0, y1, dz) { Object.keys(P).forEach(function (path) { if (path.indexOf(p) === 0 && (!c || path.slice(-c.length - 4) === c + '.png')) out.push([P[path] + (dz || 0), path, t || null, y0 == null ? null : y0, y1]); }); }
+        var bo = spec.base && ED.baseOutfit && ED.baseOutfit[spec.base];
         PLAYER_BASE.forEach(function (p) { add(p); });
-        if (!spec.head) add('hair/plain/adult');
+        if (!spec.head && !(bo && bo.hood)) add('hair/plain/adult');
+        /* the base outfit: shows wherever a slot is empty, and has no stats */
+        if (bo) {
+          if (!spec.feet) add('feet/boots/basic/male', null, bo.shoes);
+          if (!spec.legs) add('legs/pants/male', null, bo.pants);
+          if (!spec.body) { add('torso/clothes/robe/female', bo.c, bo.tunic, 0, 46); add('torso/clothes/robe/female', bo.c, bo.belt, 38, 42, 0.5); }
+          if (!spec.head && bo.hood) add('hat/cloth/hood/adult', null, bo.hood);
+        }
         ['feet', 'legs', 'body', 'head', 'weapon', 'sub'].forEach(function (s) { if (spec[s]) add(spec[s].p, spec[s].c, spec[s].t); });
         out.sort(function (x, y) { return x[0] - y[0]; }); sh[a] = compose(out, a);
       });

@@ -104,6 +104,14 @@
   function rew(q, id) { var Q = ED.quests && ED.quests[q]; if (Q && Q.rw) { Q.rw.items = Q.rw.items || {}; Q.rw.items[id] = 1; } }
   rew('M3', 'sage_mantle'); rew('S5', 'wind_tunic'); rew('S4', 'night_hood'); rew('M2', 'warden_torque'); rew('S2', 'oak_staff');
 
+  /* ---------- the base outfit: what each job wears under its gear (no stats) ---------- */
+  ED.baseOutfit = {
+    WAR: { c: 'white', tunic: '#a07040', pants: '#7a5230', shoes: '#4a3018', belt: '#3a2412' },
+    WHM: { c: 'white', tunic: null, pants: '#e4dfcf', shoes: '#a89878', belt: '#b8a888' },
+    BLM: { c: 'purple', tunic: '#7a5a9a', pants: '#3a2a4a', shoes: '#2a1c34', belt: '#4a3a5a' },
+    THF: { c: 'light_gray', tunic: '#8a8a96', pants: '#4a4a54', shoes: '#33333c', belt: '#2a2a30', hood: '#6a6a76' },
+    PLD: { c: 'blue', tunic: '#6a8ad0', pants: '#4a5a7a', shoes: '#33405a', belt: '#c8c8d8' }
+  };
   /* ---------- who can wear what ---------- */
   ED.jobTag = function (it) { return it.jobs === ALL || !it.jobs ? 'All jobs' : it.jobs.replace(/ /g, '/'); };
   ED.reqTag = function (it) { return 'Lv ' + (it.lv || 1) + ' ' + (it.jobs === ALL || !it.jobs ? 'All jobs' : it.jobs.replace(/ /g, '/')); };
@@ -180,7 +188,7 @@
   /* gear dropped by monsters: into the bag, auto-equipped only into an empty slot you can use */
   G.compare = function (id) { var it = I[id], cur = this.sv.gear[it.slot], a = this.calcStats(this.sv.gear), g2 = {}; for (var k in this.sv.gear) g2[k] = this.sv.gear[k]; g2[it.slot] = id; var b = this.calcStats(g2); return { a: a, b: b, cur: cur }; };
   /* what the sprite wears: one look per visible slot */
-  G.lookSpec = function (gear, any) { var gr = gear || this.sv.gear, spec = {}, self = this; ['weapon', 'sub', 'head', 'body', 'legs', 'feet'].forEach(function (s) { var it = I[gr[s]]; spec[s] = it && it.look && (any || ED.canWear(it, self.sv.main, self.main().lv)) ? it.look : null; }); return spec; };
+  G.lookSpec = function (gear, any, job) { var gr = gear || this.sv.gear, spec = {}, self = this; ['weapon', 'sub', 'head', 'body', 'legs', 'feet'].forEach(function (s) { var it = I[gr[s]]; spec[s] = it && it.look && (any || ED.canWear(it, self.sv.main, self.main().lv)) ? it.look : null; }); spec.base = job || this.sv.main; return spec; };
   /* ---------- the starter set for old saves and a quick way for tests ---------- */
   G.giveStarter = function () { var st = freshGear(this.sv.main), gear = this.sv.gear; Object.keys(st).forEach(function (s) { if (!gear[s]) gear[s] = st[s]; }); this.recalc(false); };
 })();
