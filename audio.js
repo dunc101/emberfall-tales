@@ -53,7 +53,12 @@
     arrow: function (t) { noise(t, 0.12, 0.14, 'bandpass', 2500, 900); tone(900, t, 0.1, 'triangle', 0.04, 400); },
     shieldbash: function (t) { tone(180, t, 0.18, 'square', 0.1, 70); noise(t, 0.12, 0.2, 'bandpass', 1500, 500); }
   };
-  S.sentinel = S.protect;
+  S.sentinel = S.protect; S.fire2 = S.fire; S.cure2 = S.cure; S.cure3 = S.cure;
+  S.stone = function (t) { tone(120, t, 0.25, 'sine', 0.35, 55); noise(t, 0.2, 0.25, 'lowpass', 900, 200); };
+  S.gale = function (t) { noise(t, 0.5, 0.3, 'bandpass', 600, 3500); tone(500, t, 0.4, 'sine', 0.05, 1200); };
+  S.thunder = function (t) { noise(t, 0.12, 0.4, 'highpass', 3000, 8000); noise(t + 0.1, 0.5, 0.25, 'lowpass', 1200, 150); tone(80, t + 0.1, 0.4, 'sine', 0.3, 40); };
+  S.smite = function (t) { [1175, 1568, 2093].forEach(function (f, i) { tone(f, t + i * 0.05, 0.6, 'sine', 0.1); }); noise(t, 0.2, 0.12, 'highpass', 5000); };
+  S.learn = function (t) { [784, 988, 1319, 1568].forEach(function (f, i) { tone(f, t + i * 0.09, 0.5, 'triangle', 0.09); }); };
   function shout(t) {
     var o = ctx.createOscillator(), g = ctx.createGain(), f1 = ctx.createBiquadFilter(), f2 = ctx.createBiquadFilter();
     o.type = 'sawtooth'; o.frequency.setValueAtTime(190, t); o.frequency.exponentialRampToValueAtTime(95, t + 0.4); f1.type = 'bandpass'; f1.frequency.value = 700; f1.Q.value = 3; f2.type = 'bandpass'; f2.frequency.value = 1150; f2.Q.value = 3;

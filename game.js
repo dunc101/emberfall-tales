@@ -58,7 +58,7 @@
   $('engbtn').onclick = function () { g.engage(); };
   $('tabbtn').onclick = function () { g.tab(); };
   $('tonbtn').onclick = function () { g.useTonic(); };
-  $('resetbtn').onclick = function () { if (confirm('Erase your save and start over?')) { localStorage.removeItem('emberfall_save_v3'); localStorage.removeItem('emberfall_save_v2'); localStorage.removeItem('emberfall_save_v1'); g.persist = function () { }; location.reload(); } };
+  $('resetbtn').onclick = function () { if (confirm('Erase your save and start over?')) { localStorage.removeItem('emberfall_save_v4'); localStorage.removeItem('emberfall_save_v3'); localStorage.removeItem('emberfall_save_v2'); localStorage.removeItem('emberfall_save_v1'); g.persist = function () { }; location.reload(); } };
   window.addEventListener('beforeunload', function () { g.persist(); });
 
   /* ---------- windows: drag, log size, menu ---------- */
@@ -103,12 +103,12 @@
       lines = row('Cost', '1000+ TP (all of it is used)') + row('Range', 'Melee') + row('Damage', 'about ' + base + ' at 1000 TP') + row('TP scaling', 'x1.0 at 1000, x1.5 at 2000, x2.0 at 3000') + row('Skillchain property', w.prop) + row('Can chain into', combos.join(', ')) + row('Enmity', 'Medium');
     } else {
       var a = ED.abil[id]; name = a.n; tag = a.ty || 'Ability'; blurb = a.blurb; need = a.lvl; col = ELC[id] || (ED.jobs[a.job] ? ED.jobs[a.job].col : '#e6ecff');
-      var main = a.job === g.sv.main, sub = a.job === g.sv.sub; locked = !g.abilLv(id); lv = locked ? a.lvl : g.abilLv(id);
+      var main = a.job === g.sv.main, sub = a.job === g.sv.sub; locked = !g.abilLv(id); var learned = !!g.sv.known[id]; lv = locked ? a.lvl : g.abilLv(id);
       if (sub) subTag = '<div class="tt-sub">Sub job skill: ' + ED.jobName(a.job) + ' at half level</div>';
-      var fx = a.fx; if (fx === 'heal') fx = 'Heals about ' + Math.round(20 + 7 * lv) + ' HP'; else if (fx === 'nuke') fx = 'About ' + Math.round((12 + 3.5 * lv) * (id === 'blizzard' ? 0.85 : 1)) + ' damage (x1.5 vs weak, x1.7 on a burst)';
+      var fx = a.fx; if (fx === 'heal') fx = 'Heals about ' + Math.round(a.heal[0] + a.heal[1] * lv) + ' HP'; else if (fx === 'nuke') fx = 'About ' + Math.round((12 + 3.5 * lv) * a.nuke) + ' damage (x1.5 vs weak, x1.7 on a burst)';
       lines = row('Cost', a.mp ? a.mp + ' MP' : 'None') + row('Cast time', a.cast ? a.cast + 's' : 'Instant') + row('Recast', a.cd + 's') + row('Range', a.rng) + row('Enmity', a.enm) + (fx ? row('Effect', fx) : '');
     }
-    if (locked) { var j = kind === 'ws' ? g.sv.main : (ED.abil[id].job); var sj = ED.abil[id] && ED.abil[id].job === g.sv.sub; h = '<div class="tt-lock">Learn at Lv ' + need + (sj ? ' of your sub job (your main level must be ' + need * 2 + ')' : '') + '</div>'; } else h = '';
+    var a0 = ED.abil[id]; if (kind === 'ws' && !g.sv.known[id]) { locked = true; } if (locked) { var j = kind === 'ws' ? g.sv.main : (ED.abil[id].job); var sj = ED.abil[id] && ED.abil[id].job === g.sv.sub; h = '<div class="tt-lock">' + (!g.sv.known[id] ? 'Not learned: buy the ' + (a0 && a0.kind === 'spell' ? 'scroll' : 'manual') + ' in town. ' : '') + 'Use at Lv ' + need + (sj ? ' of your sub job (your main level must be ' + need * 2 + ')' : '') + '</div>'; } else h = '';
     return '<div class="tt-h"><b style="color:' + col + '">' + name + '</b><span>' + tag + '</span></div><div class="tt-b' + (locked ? ' tt-lock' : '') + '">' + blurb + '</div>' + subTag + h + lines;
   }
   function trustTip(tid) {
@@ -119,10 +119,10 @@
   $('party').addEventListener('mouseleave', hideTip);
   var skSig = ''; function renderSkillListNow() { skSig = ''; renderSkillList(); }
   function renderSkillList() {
-    var sig = g.sv.main + g.sv.sub + g.main().lv + g.subLv(); if (sig === skSig) return; skSig = sig; var out = '';
-    function item(kind, id, name, lvNeed, sub, ok) { return '<span class="sk' + (ok ? '' : ' locked') + (sub ? ' sub' : '') + '" data-kind="' + kind + '" data-id="' + id + '">' + name + ' <i>' + (ok ? '' : 'Lv ' + lvNeed) + '</i></span>'; }
-    ED.jobs[g.sv.main].ws.forEach(function (k) { out += item('ws', k, ED.ws[k].n, ED.ws[k].lvl, false, g.main().lv >= ED.ws[k].lvl); });
-    Object.keys(ED.abil).forEach(function (k) { var a = ED.abil[k]; if (a.job === g.sv.main) out += item('abil', k, a.n, a.lvl, false, !!g.abilLv(k)); else if (a.job === g.sv.sub) out += item('abil', k, a.n, a.lvl, true, !!g.abilLv(k)); });
+    var sig = g.sv.main + g.sv.sub + g.main().lv + g.subLv() + Object.keys(g.sv.known).length; if (sig === skSig) return; skSig = sig; var out = '';
+    function item(kind, id, name, lvNeed, sub, ok, buy) { return '<span class="sk' + (ok ? '' : ' locked') + (sub ? ' sub' : '') + '" data-kind="' + kind + '" data-id="' + id + '">' + name + ' <i>' + (ok ? '' : buy ? 'buy' : 'Lv ' + lvNeed) + '</i></span>'; }
+    ED.jobs[g.sv.main].ws.forEach(function (k) { out += item('ws', k, ED.ws[k].n, ED.ws[k].lvl, false, g.main().lv >= ED.ws[k].lvl && !!g.sv.known[k], !g.sv.known[k]); });
+    Object.keys(ED.abil).forEach(function (k) { var a = ED.abil[k]; if (a.job === g.sv.main) out += item('abil', k, a.n, a.lvl, false, !!g.abilLv(k), !g.sv.known[k]); else if (a.job === g.sv.sub) out += item('abil', k, a.n, a.lvl, true, !!g.abilLv(k), !g.sv.known[k]); });
     $('skilllist').innerHTML = out;
   }
   $('skilllist').addEventListener('mousemove', function (e) { var t = e.target.closest ? e.target.closest('.sk') : null; if (!t) hideTip(); else showTip('sk:' + t.dataset.kind + t.dataset.id + skSig, function () { return skillTip(t.dataset.kind, t.dataset.id); }, e); });
@@ -139,7 +139,7 @@
   });
 
   function buildHotbar() {
-    var s = g.sv.main + g.sv.sub + g.main().lv + g.subLv(); if (s === sig) return; sig = s;
+    var s = g.sv.main + g.sv.sub + g.main().lv + g.subLv() + Object.keys(g.sv.known).length; if (s === sig) return; sig = s;
     hideTip(); hot = []; var bar = $('hotbar'); bar.innerHTML = '';
     /* st() returns { f: fill 0..1, txt: label, ready, short } each frame */
     function add(label, sub, fn, st, tkind, tid) {
@@ -161,8 +161,16 @@
     var j = g.main(), need = ED.xpNeed(j.lv), max = j.lv >= ED.maxLv;
     return '<div class="bar xp" title="' + (max ? 'Max level' : 'Experience ' + j.xp + ' / ' + need) + '"><i style="width:' + (max ? 100 : Math.min(100, j.xp / need * 100)) + '%"></i></div><div class="xpt">' + (max ? 'XP: MAX LEVEL' : 'XP ' + j.xp + ' / ' + need + '  to level ' + (j.lv + 1)) + '</div>';
   }
+  var COIN = '<svg width="13" height="13" viewBox="0 0 12 12"><circle cx="6" cy="6" r="5.5" fill="#ffb040" stroke="#a83008"/><path d="M6 2.2c.8 1.3 2.2 2 2.2 3.6A2.2 2.2 0 0 1 6 8.2 2.2 2.2 0 0 1 3.8 5.8C3.8 5 4.3 4.5 4.7 4 4.9 4.8 5.4 5 5.6 5 5.4 4 5.5 3.2 6 2.2z" fill="#fff0a0"/></svg>';
+  var invSig = '';
+  function renderInv() {
+    var sig = JSON.stringify(g.sv.inv) + g.sv.tonics + g.sv.main + g.sv.sub + Object.keys(g.sv.known).length; if (sig === invSig) return; invSig = sig; var out = '';
+    var ids = ['tonic'].concat(Object.keys(g.sv.inv)); ids.forEach(function (id) { var it = ED.items[id], n = g.count(id); if (!it || n < 1) return; out += '<div class="inv"><span>' + it.n + ' x' + n + '</span><button data-id="' + id + '">' + (it.learn ? 'Read' : 'Use') + '</button></div>'; });
+    $('invlist').innerHTML = out || '<span class="sub">Nothing yet.</span>';
+  }
+  $('invlist').addEventListener('click', function (e) { var id = e.target.dataset && e.target.dataset.id; if (id) { g.useItem(id); invSig = ''; skSig = ''; sig = ''; } });
   function updatePanels() {
-    buildHotbar(); if (menuOpen()) renderSkillList();
+    buildHotbar(); $('wallet').innerHTML = COIN + g.sv.embers + ' Embers'; if (menuOpen()) { renderSkillList(); renderInv(); }
     var html = '';
     g.party().forEach(function (e) {
       var hp = smooth(e.id, 'hp', e.hp), mp = smooth(e.id, 'mp', e.mp), eng = e.isPlayer ? e.engaged : !!e.tgtv;
@@ -284,7 +292,7 @@
     var p = g.p; shotN++;
     if (shotN === 1) {
       var m = g.mons.filter(function (x) { return x.kind === 'gnasher'; })[0], j = g.sv.jobs.WAR; g.sv.main = 'WAR'; g.sv.sub = 'WHM'; j.lv = 5; j.xp = shot === 'levelup' ? ED.xpNeed(5) - 1 : 120; g.recalc(true);
-      m.hate = {}; m.hp = m.mhp; p.x = m.x - 70; p.y = m.y + 40; g.setTarget(m); R3.snap(); g.trusts = []; g.summon('tank', true); g.summon('healer', true); g.summon('ranger', true);
+      m.hate = {}; m.hp = m.mhp; p.x = m.x - 70; p.y = m.y + 40; g.setTarget(m); R3.snap(); g.trusts = []; g.unlockAll(); g.summon('tank', true); g.summon('healer', true); g.summon('ranger', true);
       g.trusts.forEach(function (tr, i) { tr.x = p.x - 36 - i * 8; tr.y = p.y + 14; });
       if (shot === 'party') { g.engage(); p.dest = { x: m.x - 34, y: m.y + 12 }; } else if (shot === 'tip') { g.engage(); } else if (shot === 'provoke') { g.trusts = []; p.x = m.x - 120; p.y = m.y + 10; g.setTarget(m); g.engage(); p.engaged = false; g.useAbil(p, 'provoke', m); } else { g.monDied(m); }
     }
@@ -296,7 +304,7 @@
     var p = g.p;
     if (shotN === 0) {
       var m = g.mons.filter(function (x) { return x.kind === 'gnasher'; })[0]; g.sv.main = 'BLM'; g.sv.sub = 'WHM'; g.sv.jobs.BLM.lv = 8; g.recalc(true);
-      m.hate = {}; m.hp = m.mhp; p.x = m.x - 110; p.y = m.y + 20; g.setTarget(m); R3.snap(); R3.rotate(2.2); R3.tilt(0.3); R3.zoom(-6); g.trusts = []; g.summon('tank', true); g.summon('healer', true); g.summon('mage', true); g.trusts[0].x = m.x - 70; g.trusts[0].y = m.y - 30; if (params.indexOf('menu') >= 0) toggleMenu(true); shotN = 1;
+      m.hate = {}; m.hp = m.mhp; p.x = m.x - 110; p.y = m.y + 20; g.setTarget(m); R3.snap(); R3.rotate(2.2); R3.tilt(0.3); R3.zoom(-6); g.trusts = []; g.unlockAll(); g.summon('tank', true); g.summon('healer', true); g.summon('mage', true); g.trusts[0].x = m.x - 70; g.trusts[0].y = m.y - 30; if (params.indexOf('menu') >= 0) toggleMenu(true); shotN = 1;
       if (shot === 'slash') { g.sv.main = 'WAR'; g.recalc(true); g.trusts = []; p.x = m.x - 26; p.y = m.y; }
       if (shot === 'chain') { p.tp = 3000; g.chain = { t: g.t, prop: 'ember', dmg: 20, mon: m.id }; p.x = m.x - 25; p.y = m.y; }
     } else if (shotN === 1) {

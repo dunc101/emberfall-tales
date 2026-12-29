@@ -60,3 +60,7 @@ button:hover { background: rgba(70, 92, 170, .9); } button:disabled { opacity: .
 #skilllist { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 3px; } .sk { padding: 1px 7px; border: 1px solid #5a6aa8; border-radius: 3px; background: rgba(20, 28, 70, .8); cursor: help; font-size: 11px; }
 .sk.locked { opacity: .5; } .sk.sub { border-color: #b08a40; } .sk i { color: #8d9bc4; font-style: normal; font-size: 10px; }
 .pm[data-tid] { cursor: help; }
+
+#wallet { margin-top: 3px; padding-top: 3px; border-top: 1px solid rgba(169, 188, 240, .25); color: #ffd890; font-weight: 600; }
+#wallet svg { vertical-align: -2px; margin-right: 4px; }
+#invlist { display: flex; flex-direction: column; gap: 2px; margin-top: 3px; max-height: 150px; overflow-y: auto; } .inv { display: flex; justify-content: space-between; align-items: center; gap: 8px; } .inv button { padding: 0 8px; }

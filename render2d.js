@@ -64,16 +64,20 @@
   function arc(x, y, z, life, col, big) { arcs.push({ x: x, y: y, z: z, life: life, t: 0, col: col, ang: rnd() * 1.2 - 0.6, big: big }); }
   function pos(e, z) { return { x: e.x, y: e.y, z: z || 0 }; }
   function ent(e) { return ents[e.id]; }
-  var CAST_COL = { summon: '#ffd890', fire: '#ff8a30', blizzard: '#80d0ff', cure: '#70ff90', protect: '#80d0ff', sleep: '#b0a0ff' };
+  var CAST_COL = { stone: '#c0a060', gale: '#a0ffc0', thunder: '#ffe040', smite: '#fff0b0', fire2: '#ff8a30', cure2: '#70ff90', cure3: '#70ff90', summon: '#ffd890', fire: '#ff8a30', blizzard: '#80d0ff', cure: '#70ff90', protect: '#80d0ff', sleep: '#b0a0ff' };
+  var NUKE = { stone: { c: ['#6a4a2a', '#a08050', '#e8d8a0'], p: ['#8a6a3a', '#c0a060', '#e8d8a0'], sh: 'sq' }, gale: { c: ['#40a070', '#a0ffc0', '#ffffff'], p: ['#80ffb0', '#ffffff'], sh: 'dia' }, thunder: { c: ['#a08000', '#ffe040', '#ffffff'], p: ['#ffe040', '#ffffff', '#fff8a0'], sh: 'star' }, smite: { c: ['#d8b040', '#fff0b0', '#ffffff'], p: ['#fff0b0', '#ffffff'], sh: 'plus' } };
   var PC = { ember: ['#ff7a20', '#ffd060'], frost: ['#70c8ff', '#e0f8ff'], gale: ['#70ff90', '#d0ffd8'], stone: ['#c09050', '#f0d8a0'] };
   R3.event = function (e) {
     if (!R3.ready || !e.s) return;
     var s = e.s, d = e.d || e.s, k = e.k, os = ent(s), od = ent(d);
+    if (k === 'fire2') k = 'fire'; else if (k === 'cure2' || k === 'cure3') k = 'cure';
     if (k === 'swing') { if (os) { os.atk = os.atkDur = s.ranged ? 0.72 : (s.isPlayer || s.tid === 'tank' || s.team === 'm' ? 0.42 : 0.5); os.face = [d.x, d.y]; } return; }
     if (k === 'hit') { if (od) od.hurt = 0.35; burst(d.x, d.y, 20, 7, ['#fff', '#ffe890', '#ffb040'], { sp: 70, up: 40, life: 0.35, s: 2 }); P({ x: d.x, y: d.y + 1, z: 22, life: 0.14, sh: 'glyph', gl: '*', s: 2, col: '#fff' }); return; }
     if (k === 'miss') { burst(d.x, d.y, 18, 4, ['#ccc', '#999'], { sp: 40, up: 15, life: 0.3, s: 1 }); return; }
-    if (os && (k in CAST_COL || k === 'provoke' || k === 'flash' || k === 'shieldbash' || k === 'sentinel' || k === 'berserk' || k === 'sneak' || k === 'steal')) { os.rel = 0.34; if (k !== 'fire' && k !== 'blizzard' && k !== 'cure' && k !== 'protect' && k !== 'sleep' && k !== 'provoke' && k !== 'flash') { os.cast = 0.45; os.castDur = 0.45; } os.face = [d.x, d.y]; }
+    if (os && (k in CAST_COL || k === 'provoke' || k === 'flash' || k === 'shieldbash' || k === 'sentinel' || k === 'berserk' || k === 'sneak' || k === 'steal')) { os.rel = 0.34; if (!(ED.abil[e.k] && ED.abil[e.k].kind === 'spell') && k !== 'provoke' && k !== 'flash') { os.cast = 0.45; os.castDur = 0.45; } os.face = [d.x, d.y]; }
     if (k === 'ws') { if (os) { os.atk = os.atkDur = 0.45; os.face = [d.x, d.y]; } arc(d.x, d.y, 20, 0.32, '#ffffff', true); burst(d.x, d.y, 20, 12, ['#fff', '#d0e8ff'], { sp: 110, up: 30, life: 0.35, s: 2 }); shake = Math.max(shake, 2); }
+    else if (NUKE[k]) { var nk = NUKE[k]; proj(pos(s, 26), pos(d, 18), nk.c, 0.3, function () { blob(d.x, d.y, 16, 16, 0.4, nk.c.slice().reverse()); burst(d.x, d.y, 16, 24, nk.p, { sp: 90, up: 100, life: 0.7, s: 3, sh: nk.sh, g: 140 }); ring(d.x, d.y, 0, 6, 32, 0.5, nk.c[1]); }); }
+    else if (k === 'learn') { burst(s.x, s.y, 30, 18, ['#ffe060', '#ffffff', '#9fd0ff'], { sp: 70, up: 90, life: 0.8, s: 2, sh: 'star' }); ring(s.x, s.y, 0, 6, 34, 0.7, '#ffe060'); }
     else if (k === 'fire') proj(pos(s, 26), pos(d, 18), ['#d83a10', '#ff8a20', '#ffe060'], 0.32, function () { blob(d.x, d.y, 16, 22, 0.45, ['#ffe060', '#ff8a20', '#d83a10']); burst(d.x, d.y, 16, 36, ['#ff7a20', '#ffb040', '#ffe060', '#d83a10'], { sp: 90, up: 110, life: 0.8, s: 3, g: 120 }); burst(d.x, d.y, 10, 14, '#ffe890', { sp: 40, up: 150, life: 0.6, s: 2 }); ring(d.x, d.y, 0, 6, 34, 0.5, '#ff8a30'); shake = Math.max(shake, 2); });
     else if (k === 'blizzard') proj(pos(s, 26), pos(d, 18), ['#4a90d0', '#80d0ff', '#ffffff'], 0.32, function () { blob(d.x, d.y, 16, 18, 0.4, ['#ffffff', '#a0e0ff', '#4a90d0']); burst(d.x, d.y, 16, 22, ['#a0e0ff', '#ffffff', '#4a90d0'], { sp: 100, up: 90, life: 0.8, s: 3, sh: 'dia', g: 150 }); burst(d.x, d.y, 18, 14, '#ffffff', { sp: 60, up: 60, life: 0.7, s: 1 }); ring(d.x, d.y, 0, 6, 30, 0.5, '#80d0ff'); });
     else if (k === 'cure') { for (var i = 0; i < 12; i++) P({ x: d.x + (rnd() - 0.5) * 26, y: d.y + (rnd() - 0.5) * 8, z: 2 + rnd() * 8, vz: 28 + rnd() * 24, life: 0.9 + rnd() * 0.5, col: i % 3 ? '#70ff90' : '#d0ffd8', sh: i % 2 ? 'plus' : 'sq', s: 2 }); ring(d.x, d.y, 0, 4, 22, 0.8, '#70ff90', { rise: 24 }); blob(d.x, d.y, 18, 14, 0.5, ['#d0ffd8', '#70ff90']); }

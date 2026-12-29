@@ -4,6 +4,8 @@ ED.K = 1.5; /* map scale: v3 was 1500x900 */
 ED.W = 1500 * ED.K; ED.H = 900 * ED.K;
 ED.camp = { x: 110 * ED.K, y: 450 * ED.K, r: 70 };
 ED.maxLv = 10;
+/* a new character knows auto-attack plus one skill per job; everything else is bought (scrolls and manuals) */
+ED.starter = ['provoke', 'cure', 'fire', 'sneak', 'cleave', 'crack', 'spark', 'flurry'];
 ED.pond = { x: 1000 * ED.K, y: 790 * ED.K, rx: 120 * ED.K, ry: 60 * ED.K };
 ED.spots = (function () {
   var raw = {
@@ -33,6 +35,13 @@ ED.abil = {
   flash: { n: 'Flash', job: 'PLD', lvl: 1, kind: 'ability', cd: 18, mp: 5, cast: 0, t: 'enemy', d: 'Dazzling light: take top enmity.' },
   shieldbash: { n: 'Shield Bash', job: 'PLD', lvl: 1, kind: 'ability', cd: 30, mp: 0, cast: 0, t: 'enemy', d: 'Stuns the target for 3s.' },
   sentinel: { n: 'Sentinel', job: 'PLD', lvl: 1, kind: 'ability', cd: 90, mp: 0, cast: 0, t: 'self', d: 'Halves damage taken for 10s.' },
+  smite: { n: 'Smite', job: 'WHM', lvl: 3, kind: 'spell', cd: 4, mp: 6, cast: 1.6, t: 'enemy', nuke: 0.8, el: 'light', d: 'Light damage.' },
+  cure2: { n: 'Cure II', job: 'WHM', lvl: 7, kind: 'spell', cd: 4, mp: 18, cast: 2.0, t: 'ally', heal: [50, 11], d: 'A stronger Cure.' },
+  cure3: { n: 'Cure III', job: 'WHM', lvl: 14, kind: 'spell', cd: 5, mp: 36, cast: 2.4, t: 'ally', heal: [110, 17], d: 'The strongest Cure.' },
+  stone: { n: 'Stone', job: 'BLM', lvl: 4, kind: 'spell', cd: 4, mp: 7, cast: 1.8, t: 'enemy', nuke: 0.95, el: 'stone', d: 'Earth damage.' },
+  gale: { n: 'Gale', job: 'BLM', lvl: 6, kind: 'spell', cd: 4, mp: 8, cast: 1.8, t: 'enemy', nuke: 0.9, el: 'gale', d: 'Wind damage.' },
+  thunder: { n: 'Thunder', job: 'BLM', lvl: 8, kind: 'spell', cd: 4, mp: 10, cast: 1.8, t: 'enemy', nuke: 1.05, el: 'thunder', d: 'Lightning damage.' },
+  fire2: { n: 'Fire II', job: 'BLM', lvl: 12, kind: 'spell', cd: 6, mp: 20, cast: 2.4, t: 'enemy', nuke: 1.9, el: 'fire', d: 'A big fireball.' },
   summon: { n: 'Summon Trust', job: 'SUMMON', lvl: 99, kind: 'spell', cd: 0, mp: 0, cast: 5, t: 'self', d: 'Calls a Trust to your side. Takes 5 seconds; moving cancels it.' },
   steal: { n: 'Steal', job: 'THF', lvl: 3, kind: 'ability', cd: 60, mp: 0, cast: 0, t: 'enemy', d: 'Try to take an item. Once per monster.' }
 };
@@ -58,11 +67,12 @@ ED.mons = {
   gnasher: { n: 'Thornback Gnasher', lv: [3, 6], hp: [30, 18], atk: [4, 2.0], def: [1, 0.7], delay: 3.2, xp: 22, spd: 60, r: 15, aggro: 130, weak: { fire: 1.5, blizzard: 0.75 }, col: '#5a7a3a',
     tpMove: { n: 'Thorn Rush', mult: 1.8 }, drops: [['tonic', 0.25], ['fang', 0.12], ['charm', 0.12]], n2: 5 },
   boss: { n: 'Cinderlord Orrath', lv: [10, 10], hp: [350, 100], atk: [18, 4.0], def: [4, 1.3], delay: 3.5, xp: 300, spd: 50, r: 26, aggro: 150, weak: { blizzard: 1.4 }, col: '#b02818',
-    tpMove: { n: 'Emberfall Nova', mult: 1.2, aoe: 230 }, drops: [['ring', 1], ['plate', 0.6]], n2: 1, boss: true }
+    tpMove: { n: 'Emberfall Nova', mult: 1.2, aoe: 230 }, drops: [['ring', 1], ['plate', 0.6]], n2: 1, boss: true, emb: 8 }
 };
 /* items. slot: weapon|body|charm|ring. Equip if its power beats the current one. */
 ED.items = {
   tonic: { n: 'Herb Tonic', use: true, d: 'Restores 80 HP. Press H.' },
+  ether: { n: 'Ether', use: true, mp: 40, d: 'Restores 40 MP.' },
   pelt: { n: 'Hare Pelt Vest', slot: 'body', def: 2 },
   fang: { n: 'Gnasher Fang Blade', slot: 'weapon', dmg: 3 },
   charm: { n: 'Thornback Charm', slot: 'charm', atk: 3 },
@@ -83,10 +93,17 @@ ED.xpNeed = function (lv) { return Math.round(30 * Math.pow(lv, 1.55)); };
   var A = {
     provoke: { ty: 'Ability', rng: 'Ranged', enm: 'High: big burst that fades, small part stays', fx: 'You jump to the top of its hate list at once', blurb: 'Taunts the enemy so it attacks you. Big burst of enmity.' },
     berserk: { ty: 'Ability', rng: 'Self', enm: 'None', fx: '+30% attack, -20% defense for 30s', blurb: 'Fly into a rage: you hit harder but take more damage for a short time.' },
-    cure: { ty: 'White Magic', rng: 'Party member with the lowest HP%', enm: 'Medium (healing adds enmity)', fx: 'heal', blurb: 'Restores HP to the party member who needs it most.' },
+    smite: { ty: 'White Magic', rng: 'Ranged', enm: 'Medium', fx: 'nuke', blurb: 'A bolt of holy light. Cheap, and never resisted by beasts.' },
+    cure2: { ty: 'White Magic', rng: 'Party member with the lowest HP%', enm: 'Medium (healing adds enmity)', fx: 'heal', blurb: 'A stronger Cure for bigger wounds.' },
+    cure3: { ty: 'White Magic', rng: 'Party member with the lowest HP%', enm: 'High (healing adds enmity)', fx: 'heal', blurb: 'The strongest healing spell. Costs a lot of MP.' },
+    stone: { ty: 'Black Magic', rng: 'Ranged', enm: 'Medium', fx: 'nuke', blurb: 'Hurls a rock. Hits wind creatures and plants hard.' },
+    gale: { ty: 'Black Magic', rng: 'Ranged', enm: 'Medium', fx: 'nuke', blurb: 'A slicing blast of wind. Hits stone creatures hard.' },
+    thunder: { ty: 'Black Magic', rng: 'Ranged', enm: 'Medium', fx: 'nuke', blurb: 'A crack of lightning. Hits flying and watery creatures hard.' },
+    fire2: { ty: 'Black Magic', rng: 'Ranged', enm: 'High', fx: 'nuke', blurb: 'A huge fireball for twice the punch of Fire.' },
+    cure: { ty: 'White Magic', heal: [20, 7], rng: 'Party member with the lowest HP%', enm: 'Medium (healing adds enmity)', fx: 'heal', blurb: 'Restores HP to the party member who needs it most.' },
     protect: { ty: 'White Magic', rng: 'Whole party', enm: 'Low', fx: '+25% defense (+6) for 3 min', blurb: 'Wraps the whole party in a ward that raises defense.' },
-    fire: { ty: 'Black Magic', rng: 'Ranged', enm: 'Medium', fx: 'nuke', el: 'fire', blurb: 'Hurls a ball of fire. Hits fire-weak monsters hard, and can magic burst right after a skillchain.' },
-    blizzard: { ty: 'Black Magic', rng: 'Ranged', enm: 'Medium', fx: 'nuke', el: 'blizzard', blurb: 'Hurls ice shards. Cheaper than Fire. Hits ice-weak monsters hard, and can magic burst after a skillchain.' },
+    fire: { ty: 'Black Magic', nuke: 1, rng: 'Ranged', enm: 'Medium', fx: 'nuke', el: 'fire', blurb: 'Hurls a ball of fire. Hits fire-weak monsters hard, and can magic burst right after a skillchain.' },
+    blizzard: { ty: 'Black Magic', nuke: 0.85, rng: 'Ranged', enm: 'Medium', fx: 'nuke', el: 'blizzard', blurb: 'Hurls ice shards. Cheaper than Fire. Hits ice-weak monsters hard, and can magic burst after a skillchain.' },
     sleep: { ty: 'Black Magic', rng: 'Ranged', enm: 'Low', fx: 'Sleeps the target for 20s. Any damage wakes it', el: 'sleep', blurb: 'Puts the target to sleep so you can rest, run or pick another fight.' },
     sneak: { ty: 'Ability', rng: 'Self', enm: 'Medium, on the hit', fx: 'Next hit or weapon skill: double-damage critical', blurb: 'Slip into the shadows. Your next strike hits for double and adds enmity.' },
     steal: { ty: 'Ability', rng: 'Melee', enm: 'Low', fx: '65% to take a Herb Tonic, once per monster', blurb: 'Try to lift an item from the enemy.' },
@@ -102,4 +119,7 @@ ED.xpNeed = function (lv) { return Math.round(30 * Math.pow(lv, 1.55)); };
   var SK = { tank: ['flash', 'shieldbash', 'sentinel', 'cure', 'bash'], healer: ['cure', 'protect'], mage: ['fire', 'blizzard'], ranger: ['pierce'] };
   ED.trusts.forEach(function (t) { t.skills = SK[t.id]; });
 })();
+/* scrolls (spells) and manuals (abilities, weapon skills): reading one teaches the skill if one of your jobs can use it */
+Object.keys(ED.abil).forEach(function (k) { var a = ED.abil[k]; if (!ED.jobs[a.job]) return; ED.items[(a.kind === 'spell' ? 'scroll_' : 'manual_') + k] = { n: (a.kind === 'spell' ? 'Scroll: ' : 'Manual: ') + a.n, learn: k, book: 1 }; });
+Object.keys(ED.ws).forEach(function (k) { var w = ED.ws[k]; if (k === 'bash' || k === 'pierce') return; ED.items['manual_' + k] = { n: 'Manual: ' + w.n, learn: k, book: 1 }; });
 if (typeof module !== 'undefined') module.exports = ED;

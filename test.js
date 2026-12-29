@@ -2,7 +2,7 @@
 var C = require('./core.js'), ED = C.ED, assert = require('assert');
 function mkGame(main, sub, lv, party) {
   var g = new C.Game(null);
-  Object.keys(g.sv.jobs).forEach(function (j) { g.sv.jobs[j].lv = lv; });
+  Object.keys(g.sv.jobs).forEach(function (j) { g.sv.jobs[j].lv = lv; }); g.learnAll(); g.unlockAll();
   g.sv.main = main; g.sv.sub = sub; g.recalc(true);
   if (party) party.forEach(function (id) { g.summon(id, true); });
   return g;
@@ -74,6 +74,19 @@ var P4 = ['tank', 'healer', 'mage', 'ranger'], solo = 0, wins3 = {};
   for (i = 0; i < 4; i++) g.step(0.1, { dx: 0, dy: 0 }); assert.strictEqual(g.trusts.length, 1, 'arrives after 5s');
   g.summon('mage'); g.step(0.1, { dx: 1, dy: 0 }); assert(!g.p.cast && g.trusts.length === 1, 'moving cancels the summon');
   console.log('summon test OK');
+})();
+/* Embers drop; skills are bought; scrolls teach spells only to jobs that can use them */
+(function () {
+  var C2 = require('./core.js'), g = new C2.Game(null); g.log = function () { };
+  assert.deepStrictEqual(g.availAbils().sort(), ['provoke'], 'a new level 1 Warrior knows only the starter skill');
+  assert.strictEqual(g.abilLv('berserk'), 0, 'Berserk is not known yet');
+  var e0 = g.sv.embers, m = g.mons.filter(function (x) { return x.kind === 'hare'; })[0]; g.monDied(m); assert(g.sv.embers > e0, 'killing a monster drops Embers');
+  g.sv.jobs.WAR.lv = 3; g.addItem('manual_berserk'); assert(g.useItem('manual_berserk'), 'manual teaches Berserk'); assert(g.abilLv('berserk') > 0, 'Berserk can be used at level 3');
+  g.addItem('scroll_stone'); assert(!g.useItem('scroll_stone'), 'a Warrior/White Mage cannot learn a Black Magic scroll'); assert.strictEqual(g.count('scroll_stone'), 1, 'scroll is kept');
+  g.addItem('scroll_smite'); assert(g.useItem('scroll_smite'), 'sub job White Mage can read Smite'); assert.strictEqual(g.abilLv('smite'), 0, 'but the level gate still applies (sub job at half level)');
+  var old = C2.Game.migrate({ jobs: { WAR: { lv: 6, xp: 0 }, WHM: { lv: 4, xp: 0 }, BLM: { lv: 1, xp: 0 }, THF: { lv: 1, xp: 0 } }, main: 'WAR', sub: 'WHM', gear: {}, tonics: 2, bossKills: 0, v: 3 });
+  assert(old.known.berserk && old.known.skull && old.embers >= 200 && old.tr.tank, 'old saves keep what they could use');
+  console.log('currency test OK');
 })();
 console.log('bodies closer than 60% of their radii: ' + deep + ' of ' + total + ' checks');
 var assert = require('assert');
