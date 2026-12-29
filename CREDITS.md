@@ -51,6 +51,7 @@ Per-file credit (file, notes, authors, licenses, URLs) for every sprite layer in
 - <https://opengameart.org/content/lpc-expanded-pants>
 - <https://opengameart.org/content/lpc-expanded-socks-shoes>
 - <https://opengameart.org/content/lpc-extended-weapon-animations>
+- <https://opengameart.org/content/lpc-hair>
 - <https://opengameart.org/content/lpc-helmets>
 - <https://opengameart.org/content/lpc-items-and-game-effects>
 - <https://opengameart.org/content/lpc-jump-expanded>

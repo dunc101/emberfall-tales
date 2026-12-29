@@ -1,0 +1,21 @@
+# Secrets and local files must never be committed: this repository is PUBLIC.
+.env
+.env.*
+*.pem
+*.key
+*.p12
+*.pfx
+id_rsa*
+id_ed25519*
+credentials*
+secrets*
+*.log
+node_modules/
+*.tmp
+# local tool output and capture frames (only docs/gameplay.gif and chosen screenshots are kept)
+need.txt
+.capture/
+docs/frames/
+frames/
+tmp/
+edgeprof/
