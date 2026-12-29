@@ -1,0 +1,27 @@
+﻿* { box-sizing: border-box; }
+body { margin: 0; background: #14110f; color: #e8dccb; font: 13px/1.35 "Segoe UI", Tahoma, sans-serif; }
+#err { display: none; background: #700; color: #fff; padding: 6px; white-space: pre-wrap; }
+#app { display: grid; grid-template-columns: 880px 300px; grid-template-rows: auto 190px; gap: 8px; padding: 8px; width: 1200px; margin: 0 auto; }
+#cv { background: #223; border: 2px solid #5a4630; display: block; cursor: crosshair; }
+#hotbar { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; min-height: 44px; }
+.hb { position: relative; min-width: 92px; padding: 4px 6px; background: #2a2119; border: 1px solid #6a5238; color: #f0e4d0; border-radius: 3px; cursor: pointer; text-align: left; overflow: hidden; }
+.hb small { display: block; color: #a99a80; }
+.hb.off { opacity: .45; }
+.hb .cd { position: absolute; left: 0; bottom: 0; height: 100%; background: rgba(0,0,0,.55); width: 0; }
+.hb b, .hb small { position: relative; }
+#side h1 { margin: 0 0 6px; font-size: 20px; color: #ff9a3c; letter-spacing: 1px; }
+.box { background: #1f1913; border: 1px solid #4a3a28; padding: 6px; margin-bottom: 6px; border-radius: 3px; }
+.sub { color: #a99a80; font-size: 12px; }
+.bar { height: 9px; background: #000; margin: 2px 0; border-radius: 2px; overflow: hidden; }
+.bar i { display: block; height: 100%; width: 0; }
+.hp i { background: #4cc04c; } .mp i { background: #4a8be0; } .tp i { background: #e0b030; }
+.pm { margin-bottom: 5px; } .pm .nm { display: flex; justify-content: space-between; }
+.pm .bar { height: 6px; }
+button, select { background: #3a2c1e; color: #f0e4d0; border: 1px solid #7a5c3a; border-radius: 3px; padding: 3px 8px; font: inherit; cursor: pointer; }
+button:hover { background: #55402b; } button:disabled { opacity: .4; cursor: default; }
+#trusts button.on { background: #2f5a34; }
+#log { grid-column: 1 / 3; background: #0d0b09; border: 1px solid #4a3a28; overflow-y: auto; padding: 4px 8px; font: 12px/1.4 Consolas, monospace; }
+#log div.hit { color: #cfe8cf; } #log div.dmg { color: #e8a090; } #log div.bad { color: #ff6a5a; } #log div.heal { color: #6fe08a; }
+#log div.magic { color: #8fb4ff; } #log div.ws { color: #ffd27a; } #log div.chain { color: #ff9a3c; font-weight: bold; }
+#log div.win { color: #7fe0e0; } #log div.level { color: #ffe84a; font-weight: bold; } #log div.loot { color: #e0a8ff; }
+#log div.sys { color: #9a8f7c; } #log div.info { color: #b8ad98; }

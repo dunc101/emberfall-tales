@@ -1,0 +1,32 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Emberfall Tales</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="err"></div>
+<div id="app">
+  <div id="stage">
+    <canvas id="cv" width="880" height="540"></canvas>
+    <div id="hotbar"></div>
+  </div>
+  <div id="side">
+    <h1>Emberfall Tales</h1>
+    <div id="party"></div>
+    <div id="targetbar" class="box"><span id="tname">No target</span><div class="bar hp"><i id="thp"></i></div><div class="sub" id="tinfo"></div></div>
+    <div class="box" id="trustbox"><b>Trusts</b> <span class="sub">(click to summon / dismiss)</span><div id="trusts"></div></div>
+    <div class="box" id="jobbox"><b>Jobs</b> <span id="campstate" class="sub"></span>
+      <div><label>Main <select id="mainsel"></select></label> <label>Sub <select id="subsel"></select></label> <button id="jobbtn">Set</button></div>
+      <div class="sub" id="joblv"></div></div>
+    <div class="box sub" id="gear"></div>
+    <div class="box"><button id="engbtn">Engage (F)</button> <button id="tabbtn">Next target (Tab)</button> <button id="tonbtn">Tonic (H)</button> <button id="resetbtn" title="Erase save">New game</button></div>
+  </div>
+  <div id="log"></div>
+</div>
+<script src="data.js"></script>
+<script src="core.js"></script>
+<script src="game.js"></script>
+</body>
+</html>
