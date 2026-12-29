@@ -1,10 +1,10 @@
 # Emberfall Tales
 
-A single-player 3D browser RPG (Three.js, bundled locally) with a party-combat feel: engage, auto-attack, TP, weapon skills, skillchains, magic bursts, enmity and Trust allies. Everything (names, art, text) is original.
+A single-player browser RPG in a 16-bit pixel style, with a party-combat feel: engage, auto-attack, TP, weapon skills, skillchains, magic bursts, enmity and Trust allies. Everything (names, art, text) is original.
 
 ## Run
-Double-click `index.html`. No server, no network, no install (Three.js r149 is in `vendor/`, MIT license kept). Works from `file://` in any current browser.
-Progress auto-saves (v1 saves are picked up automatically) to your browser's localStorage (every 10 s, on level-up, drops and kills, and on close). "New game" erases it.
+Double-click `index.html`. No server, no network, no install (art is in `assets/`, see CREDITS.md). Works from `file://` in any current browser.
+Progress auto-saves (v1 and v2 saves are picked up automatically) to your browser's localStorage (every 10 s, on level-up, drops and kills, and on close). "New game" erases it.
 
 ## Controls
 | Input | Action |
@@ -13,15 +13,20 @@ Progress auto-saves (v1 saves are picked up automatically) to your browser's loc
 | WASD / arrows | Walk (relative to camera). Cancels click-move |
 | Click a monster / Tab | Target |
 | Double-click monster / F | Engage and walk to it. F again disengages |
-| Drag mouse (or Q / E) | Rotate camera. Wheel zooms |
 | Space | Strongest weapon skill (needs 1000+ TP) |
 | 1-9 | Hotbar: weapon skills, then abilities/spells (also clickable) |
 | H | Herb Tonic (+80 HP) |
 | Esc | Disengage and stop walking |
 | M | Mute / unmute sound |
 
+## Look and animation
+Characters are LPC pixel sprites with 4-direction walk cycles, a sword/mace/dagger slash on every auto-attack and weapon skill, a spellcast pose for spells and abilities, a hurt flash and a death fade. Each job and Trust has its own outfit: Warrior (plate and sword), White Mage (white robe, staff), Black Mage (purple robe, wizard hat), Thief (leather, hood, dagger). The camera follows you.
+
+## Skill bars
+Every hotbar skill has a bar. It fills as the skill recharges and shows the seconds left. Green border means ready. A blue tint means not enough MP. Weapon skills show a TP bar that turns gold and says READY at 1000 TP.
+
 ## Seeing skills
-Every ability, spell and weapon skill (yours and your Trusts') shows its name over the caster, a floating number, and an effect on the target. Spells show a cast bar and a glowing ring at the caster's feet.
+Every ability, spell and weapon skill (yours and your Trusts') shows its name over the caster, a floating number, and a pixel effect on the target. Spells show a cast bar and a glowing ring at the caster's feet.
 Fire: orange fireball and burst. Blizzard: blue ice shards. Cure: green rising sparkles. Protect: shield ring on the party. Sleep: floating Z. Provoke: red pulse. Steal: gold sparkle. Weapon skill: white slash arc. Skillchain: big colored flash and the chain name. Magic burst: extra purple ring.
 
 ## Sound
@@ -55,4 +60,4 @@ West: Home Camp. Cinder Hares (Lv 1-3) nearby. Thornback Gnashers (Lv 3-6) in th
 Herb Tonics, Hare Pelt Vest, Gnasher Fang Blade, Thornback Charm, Warden Plate, Orrath Ember Ring. Better gear equips itself.
 
 ## Files
-`index.html`, `style.css`, `data.js` (jobs, monsters, items), `core.js` (engine, no DOM), `render3d.js` (3D scene and effects), `audio.js` (sound), `game.js` (input, panels, HUD), `vendor/three.min.js`. `test.js`: headless balance check (`node test.js`).
+`index.html`, `style.css`, `data.js` (jobs, monsters, items), `core.js` (engine, no DOM), `sprites.js` (sprite sheets, terrain, monsters), `render2d.js` (drawing and effects), `audio.js` (sound), `game.js` (input, panels, HUD), `assets/` (LPC layers), `tools/` (one-time asset gatherer), `CREDITS.md` (art licenses: CC-BY-SA 3.0 / GPL 3.0). `test.js`: headless balance check (`node test.js`).

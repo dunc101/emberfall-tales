@@ -58,11 +58,7 @@
 
   /* ---------- spawning ---------- */
   G.spawnAll = function () {
-    var self = this, spots = {
-      hare: [[420, 200], [480, 520], [350, 700], [560, 330], [650, 760], [300, 300], [700, 180], [520, 650]],
-      gnasher: [[900, 250], [980, 600], [850, 780], [1050, 380], [780, 480]],
-      boss: [[1330, 450]]
-    };
+    var self = this, spots = ED.spots;
     this.mons = [];
     Object.keys(spots).forEach(function (k) { spots[k].forEach(function (s) { self.mons.push(self.newMon(k, s[0], s[1])); }); });
   };
@@ -124,7 +120,7 @@
     if (dst.asleep > this.t) { dst.asleep = 0; this.log(dst.name + ' wakes up.', 'info'); }
     if (dst.team === 'm') this.addHate(dst, src, amt); else dst.hate = {};
     if (tpGain) { src.tp = Math.min(3000, src.tp + Math.round(tpGain)); dst.tp = Math.min(3000, dst.tp + 30); }
-    this.text(dst, amt, dst.team === 'm' ? '#fff' : '#f66'); if (tpGain) this.emit('hit', src, dst);
+    this.text(dst, amt, dst.team === 'm' ? '#fff' : '#f66'); this.emit('hit', src, dst);
     if (dst.hp <= 0) this.die(dst, src);
     return amt;
   };
@@ -171,6 +167,7 @@
 
   /* ---------- melee ---------- */
   G.swing = function (a, b) {
+    this.emit('swing', a, b);
     if (Math.random() > 0.92) { this.emit('miss', a, b); this.log(a.name + ' misses the ' + b.name + '.', 'info'); this.text(b, 'miss', '#aaa'); a.tp = Math.min(3000, a.tp + 15); return; }
     var base = (a.wdmg + this.ea(a)) * rnd(0.85, 1.15) - this.ed(b) * 0.5, crit = Math.random() < 0.08, sneak = a.buffs.sneak;
     if (sneak) { a.buffs.sneak = 0; crit = true; this.addHate(b, a, 80); }
@@ -179,6 +176,7 @@
     this.log(who + ' the ' + b.name + ' for ' + dmg + (crit ? ' (critical!)' : '') + '.', a.team === 'p' ? 'hit' : 'dmg');
   };
   G.monSwing = function (m, b) {
+    this.emit('swing', m, b);
     var d = ED.mons[m.kind], dmg;
     if (Math.random() > 0.9) { this.emit('miss', m, b); this.log('The ' + m.name + ' misses ' + b.name + '.', 'info'); this.text(b, 'miss', '#aaa'); return; }
     if (d.tpMove && m.tp >= 1000) {
@@ -281,7 +279,7 @@
     /* player movement */
     if (input && (input.dx || input.dy) && !p.dead) {
       var l = Math.hypot(input.dx, input.dy); p.x += input.dx / l * p.spd * dt; p.y += input.dy / l * p.spd * dt; p.face = Math.atan2(input.dy, input.dx);
-      p.x = Math.max(12, Math.min(ED.W - 12, p.x)); p.y = Math.max(12, Math.min(ED.H - 12, p.y));
+      p.x = Math.max(12, Math.min(ED.W - 12, p.x)); p.y = Math.max(40, Math.min(ED.H - 12, p.y)); this.block(p);
       if (p.cast) { p.cast = null; this.log('Casting interrupted by movement.', 'sys'); }
     }
     if (p.dest && !p.dead) {
@@ -315,9 +313,11 @@
     this.mons.forEach(function (m) { if (!m.dead && Object.keys(m.hate).length && (!best || dist(m, p) < dist(best, p))) best = m; });
     return best;
   };
+  /* keep everyone out of the pond */
+  G.block = function (e) { var P = ED.pond, a = (e.x - P.x) / P.rx, b = (e.y - P.y) / P.ry, l = Math.hypot(a, b); if (l < 1.0) { if (l < 0.001) { a = 0; b = 1; l = 1; } e.x = P.x + a / l * P.rx * 1.01; e.y = P.y + b / l * P.ry * 1.01; } };
   G.moveTo = function (e, x, y, stop, dt) {
     var d = Math.hypot(x - e.x, y - e.y); if (d <= stop) return;
-    var s = Math.min(e.spd * dt, d - stop + 0.01); e.x += (x - e.x) / d * s; e.y += (y - e.y) / d * s;
+    var s = Math.min(e.spd * dt, d - stop + 0.01); e.x += (x - e.x) / d * s; e.y += (y - e.y) / d * s; this.block(e);
   };
   G.trustAI = function (e, dt) {
     var p = this.p, tg = this.partyTarget(), t = this.t, id = e.tid;
@@ -375,9 +375,9 @@
   };
 
   /* ---------- save ---------- */
-  G.persist = function () { try { if (typeof localStorage !== 'undefined') this.sv.v = 2; localStorage.setItem('emberfall_save_v2', JSON.stringify(this.sv)); } catch (e) { } };
-  /* v1 saves have the same shape; migrate by reading them once (written back as v2 on the next autosave) */
-  Game.load = function () { try { var s = localStorage.getItem('emberfall_save_v2') || localStorage.getItem('emberfall_save_v1'); var o = s ? JSON.parse(s) : null; if (o && (!o.jobs || !ED.jobs[o.main] || !ED.jobs[o.sub])) return null; return o; } catch (e) { return null; } };
+  G.persist = function () { try { if (typeof localStorage !== 'undefined') this.sv.v = 3; localStorage.setItem('emberfall_save_v3', JSON.stringify(this.sv)); } catch (e) { } };
+  /* v1 and v2 saves have the same shape; read once, written back as v3 on the next autosave */
+  Game.load = function () { try { var s = localStorage.getItem('emberfall_save_v3') || localStorage.getItem('emberfall_save_v2') || localStorage.getItem('emberfall_save_v1'); var o = s ? JSON.parse(s) : null; if (o && (!o.jobs || !ED.jobs[o.main] || !ED.jobs[o.sub])) return null; return o; } catch (e) { return null; } };
 
   var out = { Game: Game, ED: ED };
   if (typeof module !== 'undefined') module.exports = out; else window.Emberfall = out;

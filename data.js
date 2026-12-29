@@ -3,6 +3,12 @@ var ED = {};
 ED.W = 1500; ED.H = 900;
 ED.camp = { x: 110, y: 450, r: 70 };
 ED.maxLv = 10;
+ED.pond = { x: 1000, y: 790, rx: 120, ry: 60 };
+ED.spots = {
+  hare: [[420, 200], [480, 520], [350, 700], [560, 330], [650, 760], [300, 300], [700, 180], [520, 650]],
+  gnasher: [[900, 250], [980, 600], [850, 780], [1050, 380], [780, 480]],
+  boss: [[1330, 450]]
+};
 ED.jobs = {
   WAR: { n: 'Warrior', hp: [60, 22], mp: [0, 0], atk: [4, 1.7], def: [2, 0.9], wep: { n: 'Iron Axe', dmg: 8, delay: 3.2 }, ws: ['cleave', 'skull'], col: '#c0563a' },
   WHM: { n: 'White Mage', hp: [45, 14], mp: [30, 9], atk: [2, 0.9], def: [1, 0.6], wep: { n: 'Oak Staff', dmg: 5, delay: 3.6 }, ws: ['crack'], col: '#e8e8f0' },

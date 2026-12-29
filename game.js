@@ -3,7 +3,7 @@
   var ED = Emberfall.ED, Game = Emberfall.Game, S = 20;
   window.onerror = function (m, s, l) { var e = document.getElementById('err'); e.style.display = 'block'; e.textContent += m + ' (' + l + ')\n'; document.title = 'ERROR ' + m; };
   var $ = function (id) { return document.getElementById(id); };
-  var cv = $('cv'), ov = $('ov'), ox = ov.getContext('2d'), VW = cv.width, VH = cv.height;
+  var cv = $('cv'), ov = $('ov'), ox = ov.getContext('2d'), VW = ov.width, VH = ov.height;
   var g = new Game(Game.load());
   window.__game = g;
   var keys = {}, last = performance.now(), rendered = 0, sig = '', hot = [], banners = [], frozen = false;
@@ -42,7 +42,7 @@
     var m = md; md = null; if (!m || m.drag || m.b !== 0 || e.target !== cv) return;
     var c = cpos(e), h = R3.pick(c.x, c.y);
     if (h.mon) g.setTarget(h.mon);
-    else if (h.ground) { var x = Math.max(12, Math.min(ED.W - 12, h.ground.x * S)), y = Math.max(12, Math.min(ED.H - 12, h.ground.z * S)); g.p.dest = { x: x, y: y }; R3.mark(x / S, y / S); }
+    else if (h.ground) { var x = Math.max(12, Math.min(ED.W - 12, h.ground.x * S)), y = Math.max(40, Math.min(ED.H - 12, h.ground.z * S)); g.p.dest = { x: x, y: y }; R3.mark(x / S, y / S); }
   });
   cv.addEventListener('dblclick', function (e) {
     var c = cpos(e), h = R3.pick(c.x, c.y);
@@ -53,7 +53,7 @@
   $('engbtn').onclick = function () { g.engage(); };
   $('tabbtn').onclick = function () { g.tab(); };
   $('tonbtn').onclick = function () { g.useTonic(); };
-  $('resetbtn').onclick = function () { if (confirm('Erase your save and start over?')) { localStorage.removeItem('emberfall_save_v2'); localStorage.removeItem('emberfall_save_v1'); g.persist = function () { }; location.reload(); } };
+  $('resetbtn').onclick = function () { if (confirm('Erase your save and start over?')) { localStorage.removeItem('emberfall_save_v3'); localStorage.removeItem('emberfall_save_v2'); localStorage.removeItem('emberfall_save_v1'); g.persist = function () { }; location.reload(); } };
   window.addEventListener('beforeunload', function () { g.persist(); });
 
   /* ---------- panels ---------- */
@@ -69,14 +69,16 @@
   function buildHotbar() {
     var s = g.sv.main + g.sv.sub + g.main().lv + g.subLv(); if (s === sig) return; sig = s;
     hot = []; var bar = $('hotbar'); bar.innerHTML = '';
-    function add(label, sub, fn, cdf) {
-      var n = hot.length + 1, b = document.createElement('div'); b.className = 'hb'; b.innerHTML = '<div class="cd"></div><b>' + n + ' ' + label + '</b><small>' + sub + '</small>';
-      b.onclick = fn; b.title = sub; bar.appendChild(b); hot.push({ fn: fn, el: b, cdf: cdf });
+    /* st() returns { f: fill 0..1, txt: label, ready, short } each frame */
+    function add(label, sub, fn, st) {
+      var n = hot.length + 1, b = document.createElement('div'); b.className = 'hb';
+      b.innerHTML = '<b>' + n + ' ' + label + '</b><small>' + sub + '</small><span class="cdn"></span><div class="cdbar"><i></i></div>';
+      b.onclick = fn; b.title = sub; bar.appendChild(b); hot.push({ fn: fn, el: b, st: st, bar: b.querySelector('.cdbar i'), num: b.querySelector('.cdn') });
     }
-    g.availWS().forEach(function (id) { add(ED.ws[id].n, 'WS 1000 TP+ [' + ED.ws[id].prop + ']', function () { g.useWS(g.p, id, g.p.tgt); }, function () { return g.p.tp >= 1000 ? 0 : 1; }); });
+    g.availWS().forEach(function (id) { add(ED.ws[id].n, 'WS [' + ED.ws[id].prop + '] needs 1000 TP', function () { g.useWS(g.p, id, g.p.tgt); }, function () { var tp = g.p.tp; return { f: Math.min(1, tp / 1000), txt: tp >= 1000 ? 'READY' : 'TP ' + Math.floor(tp), ready: tp >= 1000, tp: true }; }); });
     g.availAbils().forEach(function (id) {
       var a = ED.abil[id];
-      add(a.n, (a.mp ? a.mp + ' MP, ' : '') + a.cd + 's', function () { g.useAbil(g.p, id, g.p.tgt); }, function () { var c = (g.p.cds[id] || 0) - g.t; return c > 0 ? c / a.cd : (g.p.mp < a.mp ? 1 : 0); });
+      add(a.n, (a.mp ? a.mp + ' MP, ' : '') + a.cd + 's recast', function () { g.useAbil(g.p, id, g.p.tgt); }, function () { var c = (g.p.cds[id] || 0) - g.t, cd = c > 0; return { f: cd ? 1 - c / a.cd : 1, txt: cd ? Math.ceil(c) + 's' : '', ready: !cd, short: g.p.mp < a.mp }; });
     });
   }
   function bar(cls, pct) { return '<div class="bar ' + cls + '"><i style="width:' + Math.max(0, Math.min(100, pct)) + '%"></i></div>'; }
@@ -97,7 +99,7 @@
     var camp = g.inCamp(); $('campstate').textContent = camp ? '(at camp: you can change)' : '(walk to the camp ring to change)'; $('jobbtn').disabled = !camp;
     var j = g.sv.jobs; $('joblv').textContent = Object.keys(j).map(function (k) { return ED.jobs[k].n + ' ' + j[k].lv + (j[k].lv < ED.maxLv ? ' (' + j[k].xp + '/' + ED.xpNeed(j[k].lv) + ')' : ' MAX'); }).join(' | ');
     var gr = g.sv.gear; $('gear').textContent = 'Gear: ' + (['weapon', 'body', 'charm', 'ring'].map(function (s) { return gr[s] ? ED.items[gr[s]].n : '-'; }).join(', ')) + ' | Tonics: ' + g.sv.tonics + ' | Orrath defeated: ' + g.sv.bossKills;
-    hot.forEach(function (h) { var c = h.cdf(); h.el.classList.toggle('off', c > 0); h.el.firstChild.style.width = Math.min(100, c * 100) + '%'; });
+    hot.forEach(function (h) { var c = h.st(); h.el.classList.toggle('off', !c.ready); h.el.classList.toggle('ready', !!c.ready); h.el.classList.toggle('nomp', !!c.short); h.el.classList.toggle('tpb', !!c.tp); h.bar.style.width = Math.round(c.f * 100) + '%'; h.num.textContent = c.short && c.ready ? 'no MP' : c.txt; });
   }
   function enmity(m) {
     var top = 0, mine = m.hate[g.p.id] || 0, k; for (k in m.hate) top = Math.max(top, m.hate[k]);
@@ -123,7 +125,7 @@
     g.ev.length = 0;
   }
   function label(e) {
-    var o = R3.project(e.x / S, e.r / S * 2 + 1.1, e.y / S); if (!o.vis) return;
+    var o = R3.project(e.x / S, (R3.headH(e) + 6) / S, e.y / S); if (!o.vis) return;
     var w = Math.max(30, e.r * 2.4), x = o.x, y = o.y;
     ox.fillStyle = '#000'; ox.fillRect(x - w / 2, y, w, 5); ox.fillStyle = e.team === 'm' ? '#d44' : '#4c4'; ox.fillRect(x - w / 2, y, w * Math.max(0, e.hp / e.mhp), 5);
     ox.fillStyle = '#fff'; ox.font = '11px sans-serif'; ox.textAlign = 'center'; ox.shadowColor = '#000'; ox.shadowBlur = 3;
@@ -161,8 +163,10 @@
     stepT -= dt; if (Math.hypot(g.p.x - lastX, g.p.y - lastY) > 0.5) { if (stepT <= 0) { Snd.play('step'); stepT = 0.38; } } lastX = g.p.x; lastY = g.p.y;
     handleEvents(); R3.frame(dt, frozen, !render);
   }
-  function frame(now) {
+  function frame(now) { try { frame2(now); } catch (err) { var el = $('err'); el.style.display = 'block'; el.textContent += (err.stack || err.message) + '\n'; document.title = 'ERROR ' + err.message; } }
+  function frame2(now) {
     var dt = Math.min(0.1, (now - last) / 1000); last = now;
+    if (!R3.ready) { R3.frame(dt, true, false); requestAnimationFrame(frame); return; }
     if (shot) { dt = 1 / 60; for (var i = 0; i < 600 && !frozen; i++) sim(dt, false); }
     if (at) for (var j = 0; j < 100 && atState < 2 && !g.p.dead; j++) sim(0.1, false);
     sim(dt, true); hud(); updatePanels(); renderLog();
@@ -178,13 +182,15 @@
     if (shotN === 0) {
       var m = g.mons.filter(function (x) { return x.kind === 'gnasher'; })[0]; g.sv.main = 'BLM'; g.sv.sub = 'WHM'; g.sv.jobs.BLM.lv = 8; g.recalc(true);
       m.hate = {}; m.hp = m.mhp; p.x = m.x - 110; p.y = m.y + 20; g.setTarget(m); R3.snap(); R3.rotate(2.2); R3.tilt(0.3); R3.zoom(-6); g.trusts = []; g.summon('tank'); g.trusts[0].x = m.x - 70; g.trusts[0].y = m.y - 30; shotN = 1;
+      if (shot === 'slash') { g.sv.main = 'WAR'; g.recalc(true); g.trusts = []; p.x = m.x - 26; p.y = m.y; }
       if (shot === 'chain') { p.tp = 3000; g.chain = { t: g.t, prop: 'ember', dmg: 20, mon: m.id }; p.x = m.x - 25; p.y = m.y; }
     } else if (shotN === 1) {
-      var t = p.tgt; if (shot === 'fire') g.useAbil(p, 'fire', t); else if (shot === 'cure') { p.hp = 10; g.useAbil(p, 'cure', null); } else if (shot === 'chain') { g.t += 0.5; g.useWS(p, 'spark', t); }
+      var t = p.tgt; if (shot === 'fire') g.useAbil(p, 'fire', t); else if (shot === 'cure') { p.hp = 10; g.useAbil(p, 'cure', null); } else if (shot === 'slash') { g.engage(); }
+      if (shot === 'chain') { g.t += 0.5; g.useWS(p, 'spark', t); }
       shotN = 2;
     } else if (shotN > 1) {
-      shotN++; var done = g.logs.some(function (l) { return shot === 'fire' ? /casts? Fire on the/.test(l.msg) : shot === 'cure' ? /Cure on/.test(l.msg) : /SKILLCHAIN/.test(l.msg); });
-      if (done && !g.doneAt) g.doneAt = shotN; if (g.doneAt && shotN - g.doneAt > 24) { frozen = true; document.title = 'SHOT READY'; }
+      shotN++; var done = g.logs.some(function (o) { return shot === 'fire' ? /casts? Fire on the/.test(o.msg) : shot === 'cure' ? /Cure on/.test(o.msg) : shot === 'slash' ? /You hit the/.test(o.msg) : /SKILLCHAIN/.test(o.msg); });
+      if (done && !g.doneAt) g.doneAt = shotN; if (g.doneAt && shotN - g.doneAt > (shot === 'slash' ? 8 : 24)) { frozen = true; document.title = 'SHOT READY'; }
       if (shotN > 400) { frozen = true; document.title = 'SHOT TIMEOUT'; }
     }
   }
