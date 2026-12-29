@@ -18,9 +18,12 @@
     var k = e.key.toLowerCase(); keys[k] = true;
     if (inDialog()) { if (k === 'enter' || k === ' ' || k === 'e') { e.preventDefault(); if (talk) talkNext(); } else if (k === 'escape') { closeTalk(); closeShop(); } return; }
     if (k === 't') { talkNearest(); return; }
-    if (k === 'tab') { e.preventDefault(); g.tab(); }
+    if (k === 'tab') { e.preventDefault(); g.tab(e.shiftKey); }
+    else if (k === 'f8') { e.preventDefault(); g.targetNearest('npc'); }
+    else if (k === 'f9') { e.preventDefault(); g.targetNearest('mon'); }
+    else if (k === 'enter') { e.preventDefault(); talkTarget(); }
     else if (k === 'f') g.engage();
-    else if (k === 'escape') { if (mapOpen()) toggleMap(false); else if (questOpen()) toggleQuest(false); else if (worldOpen()) toggleWorld(false); else if (equipOpen()) toggleEquip(false); else if (invOpen()) toggleInv(false); else if (menuOpen()) toggleMenu(false); else { g.p.engaged = false; g.p.dest = null; } }
+    else if (k === 'escape') { if (mapOpen()) toggleMap(false); else if (questOpen()) toggleQuest(false); else if (worldOpen()) toggleWorld(false); else if (equipOpen()) toggleEquip(false); else if (invOpen()) toggleInv(false); else if (menuOpen()) toggleMenu(false); else { g.p.engaged = false; g.p.dest = null; g.p.tgt = null; } }
     else if (k === 'c') toggleMenu();
     else if (k === 'i') toggleInv();
     else if (k === 'q') toggleEquip();
@@ -28,7 +31,7 @@
     else if (k === 'g') { guideOn = !guideOn; trkSig = ''; g.log('Guide arrow ' + (guideOn ? 'on' : 'off') + '.', 'sys'); }
     else if (k === 'j') toggleQuest();
     else if (k === 'm') toggleMap();
-    else if (k === 'e') gatherNow();
+    else if (k === 'e') { if (!gatherNow()) talkTarget(); }
     else if (k === 'h') g.useTonic();
     else if (k === 'n') { Snd.start(); $('mutebtn').textContent = Snd.toggleMute() ? 'Unmute (N)' : 'Mute (N)'; }
     else if (k === ' ') { e.preventDefault(); wsBest(); }
@@ -55,7 +58,7 @@
   window.addEventListener('mouseup', function (e) {
     var m = md; md = null; if (!m || m.drag || m.b !== 0 || e.target !== cv) return;
     var c = cpos(e), h = R3.pick(c.x, c.y);
-    if (h.npc) { goTalk(h.npc); return; }
+    if (h.npc) { g.setTarget(h.npc); goTalk(h.npc); return; }
     if (h.gather) { g.p.dest = { x: h.gather.x, y: h.gather.y + 8 }; return; }
     if (h.mon) g.setTarget(h.mon);
     else if (h.ground) { var x = Math.max(12, Math.min(g.Z.W - 12, h.ground.x * S)), y = Math.max(40, Math.min(g.Z.H - 12, h.ground.z * S)); g.p.dest = { x: x, y: y }; R3.mark(x / S, y / S); }
@@ -74,6 +77,14 @@
 
   /* ---------- windows: drag, log size, menu ---------- */
   var ui = {}; try { ui = JSON.parse(localStorage.getItem('emberfall_ui') || '{}'); } catch (e) { }
+  /* the Target window sits just above the Skills bar, between the Battle Log and the Party window, until you drag it somewhere else */
+  if (!ui.v || ui.v < 2) { if (ui.pos) delete ui.pos['w-target']; ui.v = 2; try { localStorage.setItem('emberfall_ui', JSON.stringify(ui)); } catch (e) { } }
+  function placeTarget() {
+    var w = $('w-target'); if (ui.pos && ui.pos['w-target']) return;
+    var hot = $('w-hot').getBoundingClientRect(), lg = $('w-log').getBoundingClientRect(), pt = $('w-party').getBoundingClientRect(), tw = w.offsetWidth || 300, th = w.offsetHeight || 60;
+    var lo = lg.right + 8, hi = pt.left - 8 - tw, x = hot.left + hot.width / 2 - tw / 2; x = Math.max(lo > hi ? 8 : lo, Math.min(hi < lo ? lo : hi, x)); if (!isFinite(x)) x = 8;
+    w.style.left = Math.round(x) + 'px'; w.style.top = Math.max(4, Math.round(hot.top - th - 6)) + 'px'; w.style.right = w.style.bottom = 'auto'; w.style.transform = 'none';
+  }
   function saveUI() { try { localStorage.setItem('emberfall_ui', JSON.stringify(ui)); } catch (e) { } }
   function free(w, x, y) { w.style.left = x + 'px'; w.style.top = y + 'px'; w.style.right = w.style.bottom = 'auto'; w.style.transform = 'none'; }
   function clampWins() { [].forEach.call(document.querySelectorAll('.win'), function (w) { if (!(ui.pos && ui.pos[w.id])) return; var r = w.getBoundingClientRect(); free(w, Math.max(0, Math.min(window.innerWidth - 80, r.left)), Math.max(0, Math.min(window.innerHeight - 30, r.top))); }); }
@@ -215,10 +226,15 @@
     g.npcs.forEach(function (n) { dot(n.x, n.y, '#7fe08a', r); if (big && g.questMarker(n)) { x.fillStyle = '#ffe040'; x.font = 'bold 12px sans-serif'; x.fillText(g.questMarker(n), mx + n.x * sc + 5, my + n.y * sc - 3); } });
     g.mons.forEach(function (m) { if (!m.dead) dot(m.x, m.y, m.nm || m.kind === 'boss' ? '#ff8a20' : '#ff4040', m.nm || m.kind === 'boss' ? r + 1 : r - 1); });
     g.trusts.forEach(function (t) { dot(t.x, t.y, '#9fd0ff', r - 1); });
-    var wpm = g.wp; if (wpm) { var pu2 = 1 + 0.35 * Math.sin(g.t * 5), wx = mx + wpm.x * sc, wy = my + wpm.y * sc, sz = (big ? 8 : 5) * pu2; x.fillStyle = '#ffd24a'; x.strokeStyle = '#2a1a05'; x.lineWidth = 1.5; x.beginPath(); x.moveTo(wx, wy - sz); x.lineTo(wx + sz, wy); x.lineTo(wx, wy + sz); x.lineTo(wx - sz, wy); x.closePath(); x.stroke(); x.fill(); if (big) { x.fillStyle = '#fff2c8'; x.font = 'bold 11px sans-serif'; x.fillText(wpm.label, Math.max(4, Math.min(c.width - 200, wx + 10)), wy - 8); } }
     if (Math.floor(g.t * 3) % 2 || big) dot(g.p.x, g.p.y, '#ffffff', r + 2); dot(g.p.x, g.p.y, '#d82020', r - 1);
+    /* the waypoint goes last, so nothing hides it: a gold diamond that blinks (small map) or pulses (big map), with a ring, and an arrow on the border if it is off the map */
+    var wpm = g.wp; if (wpm) {
+      var ph = g.t * 5, on = big || Math.floor(g.t * 3) % 2 === 0, wx = mx + wpm.x * sc, wy = my + wpm.y * sc, sz = (big ? 9 : 6) * (1 + 0.3 * Math.sin(ph)), out = wx < 4 || wy < 4 || wx > c.width - 4 || wy > c.height - 4;
+      if (out) { var ex = Math.max(6, Math.min(c.width - 6, wx)), ey = Math.max(6, Math.min(c.height - 6, wy)), an = Math.atan2(wy - c.height / 2, wx - c.width / 2); x.save(); x.translate(ex, ey); x.rotate(an); x.fillStyle = '#ffd24a'; x.strokeStyle = '#2a1a05'; x.beginPath(); x.moveTo(6, 0); x.lineTo(-5, -5); x.lineTo(-5, 5); x.closePath(); x.stroke(); x.fill(); x.restore(); }
+      else if (on) { x.strokeStyle = 'rgba(255,230,120,' + (0.9 - 0.5 * ((ph / 6.3) % 1)) + ')'; x.lineWidth = 1.5; x.beginPath(); x.arc(wx, wy, sz + 3 + ((ph / 6.3) % 1) * 6, 0, 6.3); x.stroke(); x.fillStyle = '#ffd24a'; x.strokeStyle = '#2a1a05'; x.lineWidth = 1.5; x.beginPath(); x.moveTo(wx, wy - sz); x.lineTo(wx + sz, wy); x.lineTo(wx, wy + sz); x.lineTo(wx - sz, wy); x.closePath(); x.stroke(); x.fill(); if (big) { x.fillStyle = '#fff2c8'; x.font = 'bold 11px sans-serif'; x.fillText(wpm.label, Math.max(4, Math.min(c.width - 200, wx + 12)), wy - 10); } }
+    }
   }
-  function mapTick() { if (g.t - mapLast < 0.25) return; mapLast = g.t; drawMap($('minimap'), false); if (worldOpen()) drawWorld(); if (mapOpen()) { drawMap($('mapcv'), true); $('mapzone').textContent = g.Z.name + (g.Z.lvRange ? '  (Lv ' + g.Z.lvRange[0] + '-' + g.Z.lvRange[1] + ')' : '  (safe town)'); } }
+  function mapTick() { if (g.t - mapLast < (g.wp ? 0.1 : 0.25)) return; mapLast = g.t; drawMap($('minimap'), false); if (worldOpen()) drawWorld(); if (mapOpen()) { drawMap($('mapcv'), true); $('mapzone').textContent = g.Z.name + (g.Z.lvRange ? '  (Lv ' + g.Z.lvRange[0] + '-' + g.Z.lvRange[1] + ')' : '  (safe town)'); } }
   $('mapclose').onclick = function () { toggleMap(false); };
 
   /* ---------- quest log (J) and tracker ---------- */
@@ -226,23 +242,24 @@
   function toggleQuest(show) { var on = show === undefined ? !questOpen() : show; $('w-quest').style.display = on ? 'block' : 'none'; qSig = ''; if (on) renderQuest(); }
   var qSig = '';
   function renderQuest() {
-    var sig = JSON.stringify(g.sv.quests) + g.sv.track + g.count('hot_pie') + Object.keys(g.sv.inv).length + g.zoneId; if (sig === qSig && !questOpen()) { return; } qSig = sig; var act = g.qActiveIds().sort(function (a, b) { return (ED.quests[b].kind === 'Story') - (ED.quests[a].kind === 'Story'); }), out = '', tid = g.trackedId();
+    /* rebuild only when something changed: a list rebuilt every frame swallows mouse clicks (the button is replaced between mouse-down and mouse-up) */
+    var sig = JSON.stringify(g.sv.quests) + g.sv.track + g.count('hot_pie') + Object.keys(g.sv.inv).length + g.zoneId + g.qActiveIds().map(function (k) { return g.qText(k); }).join('|'); if (sig === qSig) { return; } qSig = sig; var act = g.qActiveIds().sort(function (a, b) { return (ED.quests[b].kind === 'Story') - (ED.quests[a].kind === 'Story'); }), out = '', tid = g.trackedId();
     act.forEach(function (id) {
       var q = ED.quests[id], s = g.sv.quests[id], main = q.kind === 'Story';
-      out += '<div class="qq' + (main ? ' main' : '') + (id === tid ? ' tracked' : '') + '" data-id="' + id + '"><h4>' + (main ? '<span class="star">&#9733;</span>' : '') + q.n + '<span class="tag">' + (main ? 'Main story' + (q.ch ? ' - chapter ' + q.ch : '') : q.kind) + '</span><button class="trk" data-track="' + id + '">' + (id === tid ? 'Tracked' : 'Track') + '</button></h4>';
+      out += '<div class="qq' + (main ? ' main' : '') + (id === tid ? ' tracked' : '') + '" data-id="' + id + '"><h4>' + (main ? '<span class="star">&#9733;</span>' : '') + q.n + '<span class="tag">' + (main ? 'Main story' + (q.ch ? ' - chapter ' + q.ch : '') : q.kind) + '</span><button class="trk" data-track="' + id + '">' + (id === tid ? 'Untrack' : 'Track') + '</button></h4>';
       q.steps.forEach(function (st, i) { out += '<div class="qs ' + (i < s.s ? 'done' : i === s.s ? 'cur' : '') + '">' + (i < s.s ? '&#10003; ' : i === s.s ? '&#9654; ' : '&#9675; ') + (i === s.s ? g.qText(id) : st.txt) + '</div>'; }); out += '<div class="sub" style="padding-left:12px;margin-top:2px">' + q.hint + '</div></div>';
     });
     if (!act.length) out += '<div class="sub">No active quests. Look for people with a gold star (main story) or a yellow ! over their heads in town.</div>';
     var done = Object.keys(g.sv.quests).filter(function (k) { return g.sv.quests[k].done && ED.quests[k]; }); out += '<div class="qq"><h4>Completed (' + done.length + ')</h4>' + (done.map(function (k) { return '<div class="qs done">' + (ED.quests[k].kind === 'Story' ? '&#9733; ' : '') + ED.quests[k].n + '</div>'; }).join('') || '<div class="sub">None yet.</div>') + '</div>';
     $('questlist').innerHTML = out;
   }
-  $('questlist').addEventListener('click', function (e) { var id = e.target.dataset && e.target.dataset.track; if (!id) { var h = e.target.closest ? e.target.closest('.qq[data-id]') : null; id = h && h.dataset.id; } if (id) { g.setTrack(id); qSig = ''; renderQuest(); trkSig = ''; Snd.play('click'); } });
+  $('questlist').addEventListener('click', function (e) { var id = e.target.dataset && e.target.dataset.track; if (!id) { var h = e.target.closest ? e.target.closest('.qq[data-id]') : null; id = h && h.dataset.id; } if (id) { if (id === g.trackedId()) g.setTrack(null); else { g.setTrack(id); guideOn = true; } qSig = ''; renderQuest(); trkSig = ''; trkT = -9; trackerTick(); Snd.play('click'); } });
   /* tracker panel (top right under the minimap): the tracked quest, its step, and where to go */
-  var trkSig = '', guideOn = true;
+  var trkSig = '', guideOn = true, trkT = 0;
   function trackerTick() {
     var id = g.trackedId(), wp = g.wp = id ? g.waypoint() : null, html = '';
     if (id && !inDialog()) {
-      var q = ED.quests[id]; html = '<div class="trh">' + (q.kind === 'Story' ? '&#9733; ' : '') + q.n + '</div><div>' + g.qText(id) + '</div>' + (wp ? '<div class="trw">&#9654; ' + wp.label + ' - ' + Math.round(wp.dist / 10) + ' m' + (wp.sealed ? ' (sealed)' : '') + '</div>' : '') + '<button id="guidebtn">Guide arrow: ' + (guideOn ? 'on' : 'off') + ' (G)</button>';
+      var q = ED.quests[id]; html = '<div class="trh">' + (q.kind === 'Story' ? '&#9733; ' : '') + q.n + '</div><div>' + g.qText(id) + '</div>' + (wp ? '<div class="trw">&#9654; ' + wp.label + ' - ' + Math.round(wp.dist / 10) + ' m' + (wp.sealed ? ' (sealed)' : '') + '</div>' : '<div class="trw">No map marker for this step</div>') + '<button id="guidebtn">Guide arrow: ' + (guideOn ? 'on' : 'off') + ' (G)</button>';
     } else if (!id && g.qActiveIds().length && !inDialog()) html = '<div>Open the quest log (J) and press Track to get a guide arrow.</div>';
     var s2 = html; if (s2 !== trkSig) { trkSig = s2; $('tracker').innerHTML = html; $('tracker').style.display = html ? 'block' : 'none'; }
   }
@@ -410,7 +427,10 @@
   $('eqlist').addEventListener('drop', function (e) { if (!eqDrag || !eqDrag.worn) return; e.preventDefault(); g.unequip(ED.items[eqDrag.id].slot); eqDrag = null; eqPrev = null; eqSig = ''; invSig = ''; renderEquip(); });
   $('eqclose').onclick = function () { toggleEquip(false); }; $('eqbtn').onclick = function () { toggleEquip(); };
   $('eqtab-inv').onclick = function () { toggleEquip(false); toggleInv(true); }; $('tab-eq').onclick = function () { toggleInv(false); toggleEquip(true); };  /* gathering: glowing spots, press E or click */
-  function gatherNow() { var sp = g.gatherNear(); if (sp) { g.gather(sp); Snd.play('learn'); } }
+  function gatherNow() { var sp = g.gatherNear(); if (sp) { g.gather(sp); Snd.play('learn'); return true; } return false; }
+  /* Enter / E: talk to the targeted person (walk up to them first if they are far) */
+  bindTip($('w-target'), 'tgtkeys', function () { return '<div class=\"tt-h\"><b>Targeting</b></div>' + row('Tab / Shift+Tab', 'Next / previous, nearest first') + row('F8', 'Nearest NPC') + row('F9', 'Nearest monster') + row('Enter or E', 'Talk (walks there first)') + row('F', 'Engage (monsters only)') + row('Esc', 'Clear target'); });
+  function talkTarget() { var t = g.p.tgt; if (t && t.team === 'n' && !t.dead) goTalk(t); else g.log('Target someone first (Tab or F8), then press Enter to talk.', 'sys'); }
 
   function updatePanels() {
     buildHotbar(); renderQuest(); mapTick(); $('wallet').innerHTML = COIN + g.sv.embers + ' Embers'; if (shopId && $('shopemb')) $('shopemb').innerHTML = COIN + g.sv.embers; if (talk && Math.hypot(g.p.x - talk.n.x, g.p.y - talk.n.y) > 140) closeTalk(); if (shopId && Math.hypot(g.p.x - g.npcs.filter(function (n) { return n.npc.shop === shopId; })[0].x, g.p.y - g.npcs.filter(function (n) { return n.npc.shop === shopId; })[0].y) > 160) closeShop(); if (menuOpen()) renderSkillList(); if (invOpen()) renderInv(); if (equipOpen()) renderEquip();
@@ -422,8 +442,11 @@
     });
     $('party').innerHTML = html;
     var t = g.p.tgt;
-    if (t && !t.dead) { $('tname').textContent = t.name + ' (Lv ' + t.lvl + ')' + (g.p.engaged ? ' - ENGAGED' : ''); $('thp').style.width = (t.hp / t.mhp * 100) + '%'; $('tinfo').textContent = (t.asleep > g.t ? 'Asleep. ' : '') + 'Enmity on you: ' + enmity(t); }
-    else { $('tname').textContent = 'No target'; $('thp').style.width = 0; $('tinfo').textContent = 'Click a monster or press Tab.'; }
+    var tw = $('w-target'); tw.classList.toggle('npc', !!(t && t.team === 'n'));
+    if (t && !t.dead && t.team === 'n') { var nr = g.npcRole(t), mk = nr.marker; $('tname').innerHTML = t.name + (mk ? ' <span class="tmk ' + (mk === '\u2605' || mk === '\u2606' ? 'main' : '') + '">' + mk + '</span>' : ''); $('thp').style.width = 0; $('tinfo').textContent = nr.role + (nr.quest ? ' - Quest: ' + nr.quest : '') + '. Enter: talk.'; }
+    else if (t && !t.dead) { $('tname').textContent = t.name + ' (Lv ' + t.lvl + ')' + (g.p.engaged ? ' - ENGAGED' : ''); $('thp').style.width = (t.hp / t.mhp * 100) + '%'; $('tinfo').textContent = (t.asleep > g.t ? 'Asleep. ' : '') + 'Enmity on you: ' + enmity(t); }
+    else { $('tname').textContent = 'No target'; $('thp').style.width = 0; $('tinfo').textContent = 'Tab, F8 (NPC), F9 (monster) or click.'; }
+    placeTarget();
     $('engbtn').textContent = g.p.engaged ? 'Disengage (F)' : 'Engage (F)'; $('engbtn').classList.toggle('on', !!g.p.engaged);
     var tids = g.trusts.map(function (x) { return x.tid; });
     [].forEach.call($('trusts').children, function (b) { var lk = !g.sv.tr[b.dataset.id], d = g.tdef(b.dataset.id); b.className = (tids.indexOf(b.dataset.id) >= 0 ? 'on' : '') + (lk ? ' locked' : ''); var tx = lk ? d.n.split(' ')[0] + ': locked, see quest' : d.n.split(' ')[0] + ' - ' + ED.jobName(d.job); if (b.textContent !== tx) b.textContent = tx; });
@@ -494,7 +517,7 @@
     el.style.display = 'block'; el.style.animation = 'none'; void el.offsetWidth; el.style.animation = ''; Snd.play('quest'); clearTimeout(questBannerTick.h); questBannerTick.h = setTimeout(function () { el.style.display = 'none'; }, 3300);
   }
   var ambT = 0;
-  var ambT = 0, trkT = 0, chSeen = null;
+  var ambT = 0, chSeen = null; window.__g = g;
   function chapterTick() { var c = g.chapterCard; if (!c || c === chSeen) return; chSeen = c; var el = $('chapter'); el.innerHTML = '<div class=\"cn\">CHAPTER ' + ['', 'I', 'II', 'III', 'IV', 'V'][c.n] + '</div><div class=\"ct\">' + c.title + '</div><div class=\"cl\"></div>'; el.style.display = 'block'; el.style.animation = 'none'; void el.offsetWidth; el.style.animation = ''; Snd.play('wardlight'); clearTimeout(chapterTick.h); chapterTick.h = setTimeout(function () { el.style.display = 'none'; }, 4700); }
   function hud() {
     questBannerTick(); chapterTick(); if (g.t - trkT > 0.25 || g.t < trkT) { trkT = g.t; trackerTick(); }

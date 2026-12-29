@@ -167,7 +167,7 @@ var P4 = ['tank', 'healer', 'mage', 'ranger'], solo = 0, wins3 = {};
   g.changeJob('WHM', 'WAR'); g.sv.jobs.WHM.lv = 8; g.recalc(true); g.addItem('sage_pendant'); var c0 = g.p.curePct || 0; g.equip('sage_pendant', true); assert(g.p.curePct > c0, 'cure potency from gear');
   /* old save: charm becomes neck, starter set added */
   var old = C4.Game.migrate({ jobs: { WAR: { lv: 6, xp: 0 } }, main: 'WAR', sub: 'WHM', gear: { charm: 'silver_charm', body: 'pelt' }, inv: {}, v: 4, embers: 10 });
-  assert.strictEqual(old.gear.neck, 'silver_charm'); assert(!old.gear.charm && old.gear.weapon === 'bronze_sword' && old.gear.body === 'pelt' && old.v === 5, 'old saves get a starter set');
+  assert.strictEqual(old.gear.neck, 'silver_charm'); assert(!old.gear.charm && old.gear.weapon === 'bronze_sword' && old.gear.body === 'pelt' && old.v >= 5, 'old saves get a starter set');
   /* quest rewards show up in the log, with the Embers, XP and items */
   var q = mkg(); q.sv.quests.M4 = { s: 0, n: 0 }; var e0 = q.sv.embers, x0 = q.sv.jobs.WAR.xp, lv0 = q.sv.jobs.WAR.lv; q.qComplete('M4'); var R = E.quests.M4.rw, txt = q.out.join('\n');
   assert(/Quest complete: /.test(txt) && txt.indexOf('You obtain ' + R.embers + ' Embers.') >= 0 && /You gain \d+ experience points\./.test(txt), 'quest log lines'); assert.strictEqual(q.sv.embers, e0 + R.embers, 'Embers paid'); assert(q.sv.jobs.WAR.lv > lv0 || q.sv.jobs.WAR.xp > x0, 'XP paid');
@@ -233,6 +233,23 @@ var P4 = ['tank', 'healer', 'mage', 'ranger'], solo = 0, wins3 = {};
   assert.deepStrictEqual(Object.keys(E.world).sort(), Object.keys(E.zones).sort(), 'the world map lists every zone'); Object.keys(E.world).forEach(function (z) { assert(E.world[z].w > 0 && E.zones[z].name, z + ' has a place on the map'); });
   assert(g.questMarker && story.length, 'markers'); var n = g.npcs.length ? g.npcs[0] : null; g.setZone('town'); g.sv.quests = {}; var elder = g.npcs.filter(function (x) { return x.npcId === 'elder'; })[0]; assert.strictEqual(g.questMarker(elder), '\u2605', 'the elder shows the gold main-story star');
   console.log('main story, tracking and world map tests OK');
+})();/* every step of every quest has a place on the map; old saves keep their story progress in the new chain */
+(function () {
+  var assert = require('assert'), C8 = require('./core.js'), E = C8.ED, Q = E.quests, g = new C8.Game(null); g.log = function () { }; g.persist = function () { };
+  Object.keys(Q).forEach(function (id) { Q[id].steps.forEach(function (st, i) { g.sv.quests[id] = { s: i, n: 0 }; g.setZone('town'); var t = g.stepTarget(id); assert(t && E.zones[t.zone] && typeof t.x === 'number' && typeof t.y === 'number', id + ' step ' + i + ' (' + st.t + ') has a target zone and position'); g.sv.track = id; var wp = g.waypoint(); assert(wp && wp.x > 0, id + ' step ' + i + ' gives a waypoint from the town'); }); delete g.sv.quests[id]; });
+  var o = C8.Game.migrate({ jobs: { WAR: { lv: 12, xp: 0 } }, main: 'WAR', sub: 'WHM', gear: {}, inv: {}, v: 4, embers: 5, quests: { M1: { done: 1 }, M2: { done: 1 }, M3: { done: 1 }, M4: { s: 1, n: 0 }, S1: { done: 1 } } });
+  assert(o.quests.M5 && o.quests.M5.done && o.quests.M8 && o.quests.M8.s === 1 && o.quests.M3.done && o.quests.M4.done && o.quests.M6.done && o.quests.M7.done && !o.quests.M11 && o.quests.S1.done, 'an old save: Webs done, Lantern in progress becomes M5 done and M8 in progress, with the quests before them done');
+  var g2 = new C8.Game(o); g2.log = function () { }; g2.persist = function () { }; assert(g2.qActiveIds().indexOf('M8') >= 0 && g2.qStep('M8') && g2.qStep('M8').t === 'collect', 'the migrated quest resumes on its step'); g2.setTrack('M8'); assert(g2.waypoint(), 'tracking works on a migrated save');
+  assert(g2.setTrack('M8') && g2.log && true); console.log('quest location and old-save tests OK');
+})();/* targeting people: Tab and F8 select an NPC, Enter talks, engage is for monsters only */
+(function () {
+  var assert = require('assert'), C9 = require('./core.js'), g = new C9.Game(null); g.log = function () { }; g.persist = function () { }; g.setZone('town'); g.p.x = 900; g.p.y = 560;
+  g.tab(); assert(g.p.tgt && g.p.tgt.team === 'n', 'Tab selects a nearby NPC when no monster is near'); var first = g.p.tgt; g.tab(true); assert(g.p.tgt !== first, 'Shift+Tab goes the other way');
+  var near = g.targetNearest('npc'); assert(near && near.npcId === 'elder', 'F8 targets the nearest NPC (the elder, who is closest)'); assert.strictEqual(g.targetNearest('mon'), null, 'F9 finds no monster in town');
+  var r = g.npcRole(near); assert(r.role === 'Quest giver' && r.marker, 'the Target window knows the role and quest marker: ' + JSON.stringify(r));
+  var conv = g.talk(near); assert(conv && conv.pages.length, 'Enter opens the dialog'); g.engage(); assert(!g.p.engaged, 'you cannot engage a person');
+  g.setZone('ashfield'); g.p.x = 400; g.p.y = 400; var m = g.mons.filter(function (x) { return !x.dead; }).sort(function (a, b) { return Math.hypot(a.x - 400, a.y - 400) - Math.hypot(b.x - 400, b.y - 400); })[0]; m.x = 430; m.y = 400; assert.strictEqual(g.targetNearest('mon'), m, 'F9 targets the nearest monster'); g.engage(); assert(g.p.engaged, 'engage works on a monster');
+  console.log('targeting tests OK');
 })();console.log('bodies closer than 60% of their radii: ' + deep + ' of ' + total + ' checks');
 var assert = require('assert');
 assert(deep / total < 0.01, 'too much overlap');
