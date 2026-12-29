@@ -20,10 +20,12 @@
     if (k === 't') { talkNearest(); return; }
     if (k === 'tab') { e.preventDefault(); g.tab(); }
     else if (k === 'f') g.engage();
-    else if (k === 'escape') { if (mapOpen()) toggleMap(false); else if (questOpen()) toggleQuest(false); else if (equipOpen()) toggleEquip(false); else if (invOpen()) toggleInv(false); else if (menuOpen()) toggleMenu(false); else { g.p.engaged = false; g.p.dest = null; } }
+    else if (k === 'escape') { if (mapOpen()) toggleMap(false); else if (questOpen()) toggleQuest(false); else if (worldOpen()) toggleWorld(false); else if (equipOpen()) toggleEquip(false); else if (invOpen()) toggleInv(false); else if (menuOpen()) toggleMenu(false); else { g.p.engaged = false; g.p.dest = null; } }
     else if (k === 'c') toggleMenu();
     else if (k === 'i') toggleInv();
     else if (k === 'q') toggleEquip();
+    else if (k === 'o') toggleWorld();
+    else if (k === 'g') { guideOn = !guideOn; trkSig = ''; g.log('Guide arrow ' + (guideOn ? 'on' : 'off') + '.', 'sys'); }
     else if (k === 'j') toggleQuest();
     else if (k === 'm') toggleMap();
     else if (k === 'e') gatherNow();
@@ -147,7 +149,7 @@
   function openTalk(n) { if (talk) return; var conv = g.talk(n); talk = { n: n, conv: conv, page: 0 }; closeShop(); g.p.dest = null; Snd.play('click'); renderTalk(); }
   function renderTalk() {
     var w = $('w-talk'); if (!talk) { w.style.display = 'none'; return; } var c = talk.conv, last = talk.page >= c.pages.length - 1;
-    $('talkname').textContent = c.name; $('talktext').textContent = c.pages[talk.page]; $('talkchoices').innerHTML = last ? c.choices.map(function (ch, i) { return '<button data-i="' + i + '">' + ch.t + '</button>'; }).join('') : '';
+    var pg = c.pages[talk.page], sp = /^([A-Z][^|]{1,34})\|([\s\S]*)$/.exec(pg); $('talkname').textContent = sp ? sp[1] : c.name; $('talktext').textContent = sp ? sp[2] : pg; $('talkchoices').innerHTML = last ? c.choices.map(function (ch, i) { return '<button data-i="' + i + '">' + ch.t + '</button>'; }).join('') : '';
     $('talkhint').style.display = last && c.choices.length ? 'none' : 'block'; w.style.display = 'block';
   }
   function talkNext() { if (!talk) return; var c = talk.conv; if (talk.page < c.pages.length - 1) { talk.page++; renderTalk(); Snd.play('click'); } else if (!c.choices.length) closeTalk(); }
@@ -213,9 +215,10 @@
     g.npcs.forEach(function (n) { dot(n.x, n.y, '#7fe08a', r); if (big && g.questMarker(n)) { x.fillStyle = '#ffe040'; x.font = 'bold 12px sans-serif'; x.fillText(g.questMarker(n), mx + n.x * sc + 5, my + n.y * sc - 3); } });
     g.mons.forEach(function (m) { if (!m.dead) dot(m.x, m.y, m.nm || m.kind === 'boss' ? '#ff8a20' : '#ff4040', m.nm || m.kind === 'boss' ? r + 1 : r - 1); });
     g.trusts.forEach(function (t) { dot(t.x, t.y, '#9fd0ff', r - 1); });
+    var wpm = g.wp; if (wpm) { var pu2 = 1 + 0.35 * Math.sin(g.t * 5), wx = mx + wpm.x * sc, wy = my + wpm.y * sc, sz = (big ? 8 : 5) * pu2; x.fillStyle = '#ffd24a'; x.strokeStyle = '#2a1a05'; x.lineWidth = 1.5; x.beginPath(); x.moveTo(wx, wy - sz); x.lineTo(wx + sz, wy); x.lineTo(wx, wy + sz); x.lineTo(wx - sz, wy); x.closePath(); x.stroke(); x.fill(); if (big) { x.fillStyle = '#fff2c8'; x.font = 'bold 11px sans-serif'; x.fillText(wpm.label, Math.max(4, Math.min(c.width - 200, wx + 10)), wy - 8); } }
     if (Math.floor(g.t * 3) % 2 || big) dot(g.p.x, g.p.y, '#ffffff', r + 2); dot(g.p.x, g.p.y, '#d82020', r - 1);
   }
-  function mapTick() { if (g.t - mapLast < 0.25) return; mapLast = g.t; drawMap($('minimap'), false); if (mapOpen()) { drawMap($('mapcv'), true); $('mapzone').textContent = g.Z.name + (g.Z.lvRange ? '  (Lv ' + g.Z.lvRange[0] + '-' + g.Z.lvRange[1] + ')' : '  (safe town)'); } }
+  function mapTick() { if (g.t - mapLast < 0.25) return; mapLast = g.t; drawMap($('minimap'), false); if (worldOpen()) drawWorld(); if (mapOpen()) { drawMap($('mapcv'), true); $('mapzone').textContent = g.Z.name + (g.Z.lvRange ? '  (Lv ' + g.Z.lvRange[0] + '-' + g.Z.lvRange[1] + ')' : '  (safe town)'); } }
   $('mapclose').onclick = function () { toggleMap(false); };
 
   /* ---------- quest log (J) and tracker ---------- */
@@ -223,15 +226,74 @@
   function toggleQuest(show) { var on = show === undefined ? !questOpen() : show; $('w-quest').style.display = on ? 'block' : 'none'; qSig = ''; if (on) renderQuest(); }
   var qSig = '';
   function renderQuest() {
-    var sig = JSON.stringify(g.sv.quests) + g.count('hot_pie') + Object.keys(g.sv.inv).length + g.zoneId; if (sig === qSig && !questOpen()) { return; } qSig = sig; var act = g.qActiveIds(), out = '';
-    act.forEach(function (id) { var q = ED.quests[id], s = g.sv.quests[id]; out += '<div class="qq"><h4>' + q.n + '<span class="tag">' + q.kind + '</span></h4>'; q.steps.forEach(function (st, i) { out += '<div class="qs ' + (i < s.s ? 'done' : i === s.s ? 'cur' : '') + '">' + (i < s.s ? '&#10003; ' : i === s.s ? '&#9654; ' : '&#9675; ') + (i === s.s ? g.qText(id) : st.txt) + '</div>'; }); out += '<div class="sub" style="padding-left:12px;margin-top:2px">' + q.hint + '</div></div>'; });
-    if (!act.length) out += '<div class="sub">No active quests. Look for people with a yellow ! over their heads in town.</div>';
-    var done = Object.keys(g.sv.quests).filter(function (k) { return g.sv.quests[k].done && ED.quests[k]; }); out += '<div class="qq"><h4>Completed (' + done.length + ')</h4>' + (done.map(function (k) { return '<div class="qs done">' + ED.quests[k].n + '</div>'; }).join('') || '<div class="sub">None yet.</div>') + '</div>';
+    var sig = JSON.stringify(g.sv.quests) + g.sv.track + g.count('hot_pie') + Object.keys(g.sv.inv).length + g.zoneId; if (sig === qSig && !questOpen()) { return; } qSig = sig; var act = g.qActiveIds().sort(function (a, b) { return (ED.quests[b].kind === 'Story') - (ED.quests[a].kind === 'Story'); }), out = '', tid = g.trackedId();
+    act.forEach(function (id) {
+      var q = ED.quests[id], s = g.sv.quests[id], main = q.kind === 'Story';
+      out += '<div class="qq' + (main ? ' main' : '') + (id === tid ? ' tracked' : '') + '" data-id="' + id + '"><h4>' + (main ? '<span class="star">&#9733;</span>' : '') + q.n + '<span class="tag">' + (main ? 'Main story' + (q.ch ? ' - chapter ' + q.ch : '') : q.kind) + '</span><button class="trk" data-track="' + id + '">' + (id === tid ? 'Tracked' : 'Track') + '</button></h4>';
+      q.steps.forEach(function (st, i) { out += '<div class="qs ' + (i < s.s ? 'done' : i === s.s ? 'cur' : '') + '">' + (i < s.s ? '&#10003; ' : i === s.s ? '&#9654; ' : '&#9675; ') + (i === s.s ? g.qText(id) : st.txt) + '</div>'; }); out += '<div class="sub" style="padding-left:12px;margin-top:2px">' + q.hint + '</div></div>';
+    });
+    if (!act.length) out += '<div class="sub">No active quests. Look for people with a gold star (main story) or a yellow ! over their heads in town.</div>';
+    var done = Object.keys(g.sv.quests).filter(function (k) { return g.sv.quests[k].done && ED.quests[k]; }); out += '<div class="qq"><h4>Completed (' + done.length + ')</h4>' + (done.map(function (k) { return '<div class="qs done">' + (ED.quests[k].kind === 'Story' ? '&#9733; ' : '') + ED.quests[k].n + '</div>'; }).join('') || '<div class="sub">None yet.</div>') + '</div>';
     $('questlist').innerHTML = out;
-    var tr = act.slice(0, 3).map(function (id) { return '<b>' + ED.quests[id].n + '</b><div>' + g.qText(id) + '</div>'; }).join(''); $('tracker').innerHTML = tr; $('tracker').style.display = tr && !inDialog() ? 'block' : 'none';
   }
-  $('questclose').onclick = function () { toggleQuest(false); }; $('questbtn').onclick = function () { toggleQuest(); };
+  $('questlist').addEventListener('click', function (e) { var id = e.target.dataset && e.target.dataset.track; if (!id) { var h = e.target.closest ? e.target.closest('.qq[data-id]') : null; id = h && h.dataset.id; } if (id) { g.setTrack(id); qSig = ''; renderQuest(); trkSig = ''; Snd.play('click'); } });
+  /* tracker panel (top right under the minimap): the tracked quest, its step, and where to go */
+  var trkSig = '', guideOn = true;
+  function trackerTick() {
+    var id = g.trackedId(), wp = g.wp = id ? g.waypoint() : null, html = '';
+    if (id && !inDialog()) {
+      var q = ED.quests[id]; html = '<div class="trh">' + (q.kind === 'Story' ? '&#9733; ' : '') + q.n + '</div><div>' + g.qText(id) + '</div>' + (wp ? '<div class="trw">&#9654; ' + wp.label + ' - ' + Math.round(wp.dist / 10) + ' m' + (wp.sealed ? ' (sealed)' : '') + '</div>' : '') + '<button id="guidebtn">Guide arrow: ' + (guideOn ? 'on' : 'off') + ' (G)</button>';
+    } else if (!id && g.qActiveIds().length && !inDialog()) html = '<div>Open the quest log (J) and press Track to get a guide arrow.</div>';
+    var s2 = html; if (s2 !== trkSig) { trkSig = s2; $('tracker').innerHTML = html; $('tracker').style.display = html ? 'block' : 'none'; }
+  }
+  $('tracker').addEventListener('click', function (e) { if (e.target.id === 'guidebtn') { guideOn = !guideOn; trkSig = ''; trackerTick(); } });  $('questclose').onclick = function () { toggleQuest(false); }; $('questbtn').onclick = function () { toggleQuest(); };
 
+  /* ---------- the world map (O): every area of the region on parchment, with fog until you have been there ---------- */
+  var worldSel = null;
+  function worldOpen() { return $('w-world').style.display !== 'none'; }
+  function toggleWorld(show) { var on = show === undefined ? !worldOpen() : show; $('w-world').style.display = on ? 'block' : 'none'; if (on) { worldSel = g.zoneId; drawWorld(); worldInfo(); } }
+  function zc(z) { var w = ED.world[z]; return [w.x + w.w / 2, w.y + w.h / 2]; }
+  function rr(c, x, y, w, h, r) { c.beginPath(); c.moveTo(x + r, y); c.arcTo(x + w, y, x + w, y + h, r); c.arcTo(x + w, y + h, x, y + h, r); c.arcTo(x, y + h, x, y, r); c.arcTo(x, y, x + w, y, r); c.closePath(); }
+  function drawWorld() {
+    var cv = $('worldcv'), c = cv.getContext('2d'), vis = g.sv.visited || {}, wp = g.wp || g.waypoint(), i, k; vis[g.zoneId] = 1; g.sv.visited = vis;
+    var pg = c.createRadialGradient(500, 300, 80, 500, 300, 560); pg.addColorStop(0, '#ecd9a6'); pg.addColorStop(1, '#bf9a5c'); c.fillStyle = pg; c.fillRect(0, 0, 1000, 600);
+    var s = 7; for (i = 0; i < 900; i++) { s = (s * 1664525 + 1013904223) >>> 0; c.fillStyle = 'rgba(110,70,30,' + (0.03 + (s % 7) / 120) + ')'; c.fillRect((s >>> 8) % 1000, (s >>> 3) % 600, 1 + s % 3, 1 + (s >>> 5) % 2); }
+    c.strokeStyle = '#6a4420'; c.lineWidth = 4; c.strokeRect(10, 10, 980, 580); c.lineWidth = 1.5; c.strokeRect(18, 18, 964, 564);
+    c.fillStyle = '#5a3a1c'; c.font = 'italic 22px Georgia, serif'; c.textAlign = 'center'; c.fillText('The Lands of Emberfall', 790, 330); c.font = 'italic 13px Georgia, serif'; c.fillText('click an area for details', 790, 352);
+    /* roads between areas (every exit is one road); the tracked quest's route is drawn over them in gold */
+    var drawn = {}; Object.keys(ED.world).forEach(function (z) { ED.exitsOf(z).forEach(function (e) { var key = [z, e.to].sort().join('>'); if (drawn[key]) return; drawn[key] = 1; var a = zc(z), b = zc(e.to); c.strokeStyle = 'rgba(90,50,20,.75)'; c.lineWidth = 3; c.setLineDash([9, 6]); c.beginPath(); c.moveTo(a[0], a[1]); c.lineTo(b[0], b[1]); c.stroke(); c.setLineDash([]); }); });
+    if (wp && wp.path && wp.path.length) { c.strokeStyle = '#ffb000'; c.lineWidth = 6; c.setLineDash([2, 9]); c.lineCap = 'round'; c.beginPath(); var f0 = zc(wp.zone); c.moveTo(f0[0], f0[1]); wp.path.forEach(function (e) { var t = zc(e.to); c.lineTo(t[0], t[1]); }); c.stroke(); c.setLineDash([]); c.lineCap = 'butt'; }
+    Object.keys(ED.world).forEach(function (z) {
+      var w = ED.world[z], Z = ED.zones[z], seen = !!vis[z]; c.save(); rr(c, w.x, w.y, w.w, w.h, 22); c.clip();
+      if (z === 'town' && seen) { var gf = SP.gfx(Z); c.drawImage(gf.ground, 0, 0, Z.W, Z.H, w.x, w.y, w.w, w.h); }
+      else { var base = w.shape === 'forest' ? '#3f7a40' : w.shape === 'ash' ? '#6a5256' : w.shape === 'plain' ? '#8fbf62' : '#9aa070'; c.fillStyle = base; c.fillRect(w.x, w.y, w.w, w.h); var q = z.length * 31; for (k = 0; k < 140; k++) { q = (q * 1664525 + 1013904223) >>> 0; var px = w.x + (q % w.w), py = w.y + ((q >>> 9) % w.h); if (w.shape === 'forest') { c.fillStyle = '#255a2a'; c.beginPath(); c.moveTo(px, py - 9); c.lineTo(px + 5, py); c.lineTo(px - 5, py); c.fill(); } else if (w.shape === 'ash') { c.fillStyle = k % 5 ? '#3a2a2e' : '#ff8a30'; c.fillRect(px, py, 3, 2); } else { c.fillStyle = '#6a9a46'; c.fillRect(px, py, 1, 4); } } }
+      if (!seen) { c.fillStyle = 'rgba(150,140,120,.82)'; c.fillRect(w.x, w.y, w.w, w.h); c.strokeStyle = 'rgba(90,80,60,.5)'; c.lineWidth = 1; for (k = -w.h; k < w.w; k += 14) { c.beginPath(); c.moveTo(w.x + k, w.y + w.h); c.lineTo(w.x + k + w.h, w.y); c.stroke(); } }
+      c.restore(); rr(c, w.x, w.y, w.w, w.h, 22); c.strokeStyle = z === worldSel ? '#fff2a0' : '#4a2c12'; c.lineWidth = z === worldSel ? 5 : 3; c.stroke();
+      c.textAlign = 'center'; c.font = 'bold 19px Georgia, serif'; c.lineWidth = 4; c.strokeStyle = 'rgba(30,18,6,.85)'; c.fillStyle = seen ? '#fff2c8' : '#e8e0c8'; var nm = seen ? Z.name : 'Unexplored', cy0 = w.y + w.h / 2; c.strokeText(nm, w.x + w.w / 2, cy0 - (z === 'town' ? 70 : 2)); c.fillText(nm, w.x + w.w / 2, cy0 - (z === 'town' ? 70 : 2));
+      c.font = '13px Georgia, serif'; var lv = Z.lvRange ? 'Lv ' + Z.lvRange[0] + '-' + Z.lvRange[1] : 'Safe town'; c.strokeText(lv, w.x + w.w / 2, cy0 + (z === 'town' ? -52 : 18)); c.fillText(lv, w.x + w.w / 2, cy0 + (z === 'town' ? -52 : 18));
+    });
+    /* exit labels on the roads */
+    c.font = 'italic 12px Georgia, serif'; c.textAlign = 'center'; Object.keys(drawn).forEach(function (key) { var p = key.split('>'), a = zc(p[0]), b = zc(p[1]), l = ED.zones[p[0]].lines.filter(function (l) { return l.to === p[1]; })[0]; if (!l) return; var mx2 = (a[0] + b[0]) / 2, my2 = (a[1] + b[1]) / 2; c.lineWidth = 3; c.strokeStyle = 'rgba(236,217,166,.9)'; c.strokeText(l.label.split(':')[0], mx2, my2); c.fillStyle = '#4a2c12'; c.fillText(l.label.split(':')[0], mx2, my2); });
+    /* you, and the target */
+    var Zc = g.Z, w2 = ED.world[g.zoneId]; if (w2) { var px2 = w2.x + g.p.x / Zc.W * w2.w, py2 = w2.y + g.p.y / Zc.H * w2.h; c.fillStyle = '#fff'; c.beginPath(); c.arc(px2, py2, 7, 0, 6.3); c.fill(); c.fillStyle = '#d82020'; c.beginPath(); c.arc(px2, py2, 4.5, 0, 6.3); c.fill(); c.font = 'bold 12px Georgia, serif'; c.fillStyle = '#fff'; c.strokeStyle = '#000'; c.lineWidth = 3; c.strokeText('You', px2, py2 - 12); c.fillText('You', px2, py2 - 12); }
+    if (wp && wp.target && ED.world[wp.target.zone]) { var tw = ED.world[wp.target.zone], tz = ED.zones[wp.target.zone], tx = tw.x + wp.target.x / tz.W * tw.w, ty = tw.y + wp.target.y / tz.H * tw.h, sz = 11 + 3 * Math.sin(g.t * 5); c.fillStyle = '#ffd24a'; c.strokeStyle = '#2a1a05'; c.lineWidth = 2; c.beginPath(); c.moveTo(tx, ty - sz); c.lineTo(tx + sz, ty); c.lineTo(tx, ty + sz); c.lineTo(tx - sz, ty); c.closePath(); c.stroke(); c.fill(); c.font = 'bold 12px Georgia, serif'; c.fillStyle = '#fff2c8'; c.lineWidth = 3.5; c.strokeStyle = '#000'; c.strokeText(wp.target.label, tx, ty - sz - 6); c.fillText(wp.target.label, tx, ty - sz - 6); }
+    $('worldhint').textContent = wp ? 'Tracking: ' + ED.quests[wp.quest].n : 'No quest tracked (open the quest log, J)';
+  }
+  function worldInfo() {
+    var z = worldSel, Z = ED.zones[z], seen = !!(g.sv.visited || {})[z], out;
+    if (!seen) out = '<h3>Unexplored</h3><div class="sub">' + (Z.lvRange ? 'Level ' + Z.lvRange[0] + '-' + Z.lvRange[1] + '. ' : '') + 'Go there to reveal it.</div>';
+    else {
+      out = '<h3>' + Z.name + '</h3><div class="sub">' + (Z.lvRange ? 'Level ' + Z.lvRange[0] + '-' + Z.lvRange[1] : 'Safe town') + '</div>';
+      var shops = (Z.npcs || []).filter(function (n) { return n.role === 'shop' || n.role === 'inn'; }).map(function (n) { return n.name + (n.shop ? ' (' + ED.shops[n.shop].n + ')' : ''); }), giv = (Z.npcs || []).filter(function (n) { return n.role === 'quest'; }).map(function (n) { return n.name; });
+      var nms = (Z.mobs || []).filter(function (m) { return m.nm; }).map(function (m) { return ED.mons[m.kind].n; }), mons = (Z.mobs || []).filter(function (m) { return !m.nm; }).map(function (m) { return ED.mons[m.kind].n; });
+      if (shops.length) out += '<div><b>Shops:</b> ' + shops.join(', ') + '</div>'; if (giv.length) out += '<div><b>Quest givers:</b> ' + giv.join(', ') + '</div>'; if (mons.length) out += '<div><b>Monsters:</b> ' + mons.join(', ') + '</div>'; if (nms.length) out += '<div><b>Notorious:</b> ' + nms.join(', ') + '</div>';
+      var lm = (Z.landmarks || []).map(function (l) { return l.label; }); if (lm.length) out += '<div><b>Landmarks:</b> ' + lm.join(', ') + '</div>';
+      out += '<div><b>Exits:</b> ' + (Z.lines || []).map(function (l) { return l.label + (l.req && !g.qDone(l.req) ? ' (sealed)' : ''); }).join('; ') + '</div>';
+    }
+    $('worldinfo').innerHTML = out;
+  }
+  $('worldcv').addEventListener('click', function (e) { var r = this.getBoundingClientRect(), x = (e.clientX - r.left) * 1000 / r.width, y = (e.clientY - r.top) * 600 / r.height; Object.keys(ED.world).forEach(function (z) { var w = ED.world[z]; if (x >= w.x && x <= w.x + w.w && y >= w.y && y <= w.y + w.h) { worldSel = z; drawWorld(); worldInfo(); Snd.play('click'); } }); });
+  $('worldclose').onclick = function () { toggleWorld(false); }; $('worldbtn').onclick = function () { toggleWorld(); };
   /* ---------- panels ---------- */
   var jobOpts = Object.keys(ED.jobs).map(function (j) { return '<option value="' + j + '">' + ED.jobs[j].n + '</option>'; }).join('');
   $('mainsel').innerHTML = jobOpts; $('subsel').innerHTML = jobOpts;
@@ -432,17 +494,31 @@
     el.style.display = 'block'; el.style.animation = 'none'; void el.offsetWidth; el.style.animation = ''; Snd.play('quest'); clearTimeout(questBannerTick.h); questBannerTick.h = setTimeout(function () { el.style.display = 'none'; }, 3300);
   }
   var ambT = 0;
-  var ambT = 0;
+  var ambT = 0, trkT = 0, chSeen = null;
+  function chapterTick() { var c = g.chapterCard; if (!c || c === chSeen) return; chSeen = c; var el = $('chapter'); el.innerHTML = '<div class=\"cn\">CHAPTER ' + ['', 'I', 'II', 'III', 'IV', 'V'][c.n] + '</div><div class=\"ct\">' + c.title + '</div><div class=\"cl\"></div>'; el.style.display = 'block'; el.style.animation = 'none'; void el.offsetWidth; el.style.animation = ''; Snd.play('wardlight'); clearTimeout(chapterTick.h); chapterTick.h = setTimeout(function () { el.style.display = 'none'; }, 4700); }
   function hud() {
-    questBannerTick();
+    questBannerTick(); chapterTick(); if (g.t - trkT > 0.25 || g.t < trkT) { trkT = g.t; trackerTick(); }
     if (g.t - ambT > 0.3 || g.t < ambT) { ambT = g.t; var fz = g.Z.fountain, nf = fz ? Math.max(0, 1 - Math.hypot(g.p.x - fz.x, g.p.y - fz.y) / 420) : 0, mk = g.Z.market, nm = mk ? Math.max(0, 1 - Math.hypot(g.p.x - (mk.x + mk.w / 2), g.p.y - (mk.y + mk.h / 2)) / 520) : 0; Snd.amb(g.zoneId === 'town', nf, nm); }
     if (g.t - ambT > 0.3 || g.t < ambT) { ambT = g.t; var fz = g.Z.fountain, nf = fz ? Math.max(0, 1 - Math.hypot(g.p.x - fz.x, g.p.y - fz.y) / 420) : 0, mk = g.Z.market, nm = mk ? Math.max(0, 1 - Math.hypot(g.p.x - (mk.x + mk.w / 2), g.p.y - (mk.y + mk.h / 2)) / 520) : 0; Snd.amb(g.zoneId === 'town', nf, nm); }
     ox.clearRect(0, 0, VW, VH);
     g.mons.forEach(function (m) { if (!m.dead && Math.hypot(m.x - g.p.x, m.y - g.p.y) < 900) label(m); });
     ox.textAlign = 'center'; ox.shadowColor = '#000'; ox.shadowBlur = 3; ox.font = '11px sans-serif';
-    g.npcs.forEach(function (n) { var d = Math.hypot(n.x - g.p.x, n.y - g.p.y); if (d > 280) return; var o = R3.project(n.x / S, 62 / S, n.y / S); ox.fillStyle = '#9fe8a0'; ox.fillText(n.name, o.x, o.y); if (g.questMarker) { var mk = g.questMarker(n); if (mk) { ox.font = 'bold 26px sans-serif'; ox.fillStyle = mk === '!' ? '#ffe040' : '#7fd0ff'; ox.strokeStyle = '#000'; ox.lineWidth = 4; var by = o.y - 16 - Math.abs(Math.sin(g.t * 4)) * 5; ox.strokeText(mk, o.x, by); ox.fillText(mk, o.x, by); ox.font = '11px sans-serif'; } } });
+    g.npcs.forEach(function (n) { var d = Math.hypot(n.x - g.p.x, n.y - g.p.y); if (d > 280) return; var o = R3.project(n.x / S, 62 / S, n.y / S); ox.fillStyle = '#9fe8a0'; ox.fillText(n.name, o.x, o.y); if (g.questMarker) { var mk = g.questMarker(n); if (mk) { ox.font = 'bold 26px sans-serif'; ox.fillStyle = mk === '!' ? '#ffe040' : mk === '\u2605' ? '#ffcc20' : mk === '\u2606' ? '#fff0a0' : '#7fd0ff'; ox.strokeStyle = '#000'; ox.lineWidth = 4; var by = o.y - 16 - Math.abs(Math.sin(g.t * 4)) * 5; ox.strokeText(mk, o.x, by); ox.fillText(mk, o.x, by); ox.font = '11px sans-serif'; } } });
     var gsp = g.gatherNear(); if (gsp) { ox.font = 'bold 14px sans-serif'; ox.fillStyle = '#fff0a0'; ox.strokeStyle = '#000'; ox.lineWidth = 4; var gt = 'Press E: gather ' + (gsp.label || ED.items[gsp.item].n); ox.strokeText(gt, VW / 2, VH - 190); ox.fillText(gt, VW / 2, VH - 190); ox.font = '11px sans-serif'; }
     (g.Z.buildings || []).forEach(function (b) { var d = Math.hypot(b.x + b.w / 2 - g.p.x, b.y - g.p.y); if (d > 420 || b.kind === 'cottage' || b.wing) return; var o = R3.project((b.x + b.w / 2) / S, (b.h + 10) / S, b.y / S); ox.fillStyle = '#ffe8b0'; ox.fillText(b.name, o.x, o.y); });
+    /* the guide: a glowing marker on the spot, and an arrow beside you pointing the way (or at the screen edge), with the distance. It fades as you arrive. */
+    var wp = g.wp;
+    if (guideOn && wp && !inDialog()) {
+      var pp = R3.project(g.p.x / S, 0, g.p.y / S), tp = R3.project(wp.x / S, 0, wp.y / S), ang = Math.atan2(tp.y - pp.y, tp.x - pp.x), on = tp.x > 20 && tp.x < VW - 20 && tp.y > 20 && tp.y < VH - 20, pul = 0.5 + 0.5 * Math.sin(g.t * 4);
+      ox.save(); ox.shadowBlur = 0; ox.lineWidth = 3;
+      if (on) { /* ground marker: a pulsing ring and a beam of light */ var a0 = 0.5 + 0.3 * pul, gr = ox.createLinearGradient(0, tp.y - 90, 0, tp.y); gr.addColorStop(0, 'rgba(255,220,90,0)'); gr.addColorStop(1, 'rgba(255,220,90,' + a0 + ')'); ox.fillStyle = gr; ox.fillRect(tp.x - 5, tp.y - 90, 10, 90); ox.strokeStyle = 'rgba(255,230,120,' + (0.9 - 0.3 * pul) + ')'; ox.beginPath(); ox.ellipse(tp.x, tp.y, 18 + 6 * pul, 8 + 3 * pul, 0, 0, 6.3); ox.stroke(); ox.fillStyle = '#ffe890'; ox.font = 'bold 15px sans-serif'; ox.strokeStyle = '#000'; ox.lineWidth = 4; ox.strokeText('\u25C6', tp.x, tp.y - 94 - 4 * pul); ox.fillText('\u25C6', tp.x, tp.y - 94 - 4 * pul); }
+      var fade = Math.max(0, Math.min(1, (wp.dist - 60) / 160)); if (fade > 0.02) {
+        var ax, ay; if (on) { ax = pp.x + Math.cos(ang) * 60; ay = pp.y - 34 + Math.sin(ang) * 34; } else { ax = Math.max(26, Math.min(VW - 26, tp.x)); ay = Math.max(26, Math.min(VH - 26, tp.y)); }
+        ox.globalAlpha = on ? fade : 1; ox.translate(ax, ay); ox.rotate(ang); ox.fillStyle = '#ffd24a'; ox.strokeStyle = '#2a1a05'; ox.lineWidth = 3; ox.beginPath(); ox.moveTo(17, 0); ox.lineTo(-10, -13); ox.lineTo(-4, 0); ox.lineTo(-10, 13); ox.closePath(); ox.stroke(); ox.fill(); ox.rotate(-ang);
+        ox.font = 'bold 12px sans-serif'; ox.fillStyle = '#fff2c8'; ox.strokeStyle = '#000'; ox.lineWidth = 3.5; var dt0 = Math.round(wp.dist / 10) + ' m'; ox.strokeText(dt0, 0, -16); ox.fillText(dt0, 0, -16);
+      }
+      ox.restore();
+    }
     ox.shadowBlur = 0; ox.textAlign = 'left'; g.trusts.forEach(label); label(g.p);
     ox.textAlign = 'center'; ox.shadowColor = '#000'; ox.shadowBlur = 4;
     g.fx.forEach(function (f) { var age = g.t - f.t, o = R3.project(f.x / S, 2.3 + age * 1.4, f.y / S); if (!o.vis) return; ox.globalAlpha = Math.max(0, 1 - age / 1.1); ox.fillStyle = f.col; ox.font = 'bold 18px sans-serif'; ox.fillText(f.txt, o.x, o.y); });
@@ -466,7 +542,7 @@
       if (keys.q) R3.rotate(-1.8 * dt); if (keys.e) R3.rotate(1.8 * dt);
       g.step(dt, { dx: Math.cos(yw) * kx - Math.sin(yw) * ky, dy: -Math.sin(yw) * kx - Math.cos(yw) * ky });
       if (at) autotest();
-      if (shot === 'party' || shot === 'levelup' || shot === 'provoke' || shot === 'tip' || shot === 'town' || shot === 'shop' || shot === 'inv' || shot === 'zone' || shot === 'equip' || shot === 'looks' || shot === 'baseoutfit') shotScript2(); else if (shot) shotScript();
+      if (shot === 'party' || shot === 'levelup' || shot === 'provoke' || shot === 'tip' || shot === 'town' || shot === 'shop' || shot === 'inv' || shot === 'zone' || shot === 'equip' || shot === 'looks' || shot === 'baseoutfit' || shot === 'tracker' || shot === 'worldmap') shotScript2(); else if (shot) shotScript();
     }
     stepT -= dt; if (Math.hypot(g.p.x - lastX, g.p.y - lastY) > 0.5) { if (stepT <= 0) { Snd.play('step'); stepT = 0.38; } } lastX = g.p.x; lastY = g.p.y;
     handleEvents(); R3.frame(dt, frozen, !render);
@@ -497,6 +573,15 @@
         ['iron_shield', 'oak_mace', 'iron_sword', 'ember_orb', 'iron_gauntlets', 'hunter_dagger', 'ash_staff', 'silver_charm', 'tonic'].forEach(function (i) { g.addItem(i); }); g.recalc(true); p.x = 700; p.y = 650; R3.setZone();
       }
       if (shotN === 6) { toggleEquip(true); eqSel = 'sub'; eqPrev = { slot: 'sub', id: 'iron_shield' }; eqSig = ''; renderEquip(); }
+      if (shotN === 40) { frozen = true; document.title = 'SHOT READY'; } return;
+    }
+    if (shot === 'tracker' || shot === 'worldmap') {
+      if (shotN === 1) {
+        g.learnAll(); g.sv.jobs.WAR.lv = 8; g.recalc(true); ['M1', 'M2', 'M3'].forEach(function (k) { g.sv.quests[k] = { done: 1 }; }); g.sv.visited = { town: 1, ashfield: 1 };
+        if (shot === 'tracker') { g.sv.quests.M4 = { s: 0, n: 0 }; g.sv.track = 'M4'; g.chapterCard = null; p.x = 400; p.y = 385; } else { g.sv.quests.M4 = { s: 1, n: 0 }; g.sv.track = 'M4'; p.x = 880; p.y = 760; }
+        R3.setZone();
+      }
+      if (shotN === 8 && shot === 'worldmap') toggleWorld(true);
       if (shotN === 40) { frozen = true; document.title = 'SHOT READY'; } return;
     }
     if (shot === 'baseoutfit') {

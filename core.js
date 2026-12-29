@@ -496,5 +496,5 @@
   Game.load = function () { try { var s = localStorage.getItem('emberfall_save_v4') || localStorage.getItem('emberfall_save_v3') || localStorage.getItem('emberfall_save_v2') || localStorage.getItem('emberfall_save_v1'); var o = s ? JSON.parse(s) : null; if (o && (!o.jobs || !ED.jobs[o.main] || !ED.jobs[o.sub])) return null; return o; } catch (e) { return null; } };
 
   var out = { Game: Game, ED: ED };
-  if (typeof module !== 'undefined') { module.exports = out; require('./world.js'); require('./town.js'); require('./items.js'); require('./quests.js'); require('./gear.js'); } else window.Emberfall = out;
+  if (typeof module !== 'undefined') { module.exports = out; require('./world.js'); require('./town.js'); require('./items.js'); require('./quests.js'); require('./gear.js'); require('./guide.js'); } else window.Emberfall = out;
 })();

@@ -12,6 +12,7 @@ A single-player browser RPG in a 16-bit pixel style: a walled town, shops, quest
 | ![Inventory](docs/still-inventory.jpg) | ![Map](docs/still-map.jpg) |
 | ![Fight](docs/still-fight.jpg) | ![Level up](docs/still-levelup.jpg) |
 | ![Equipment](docs/still-equipment.jpg) | ![Gear looks](docs/still-gear-looks.jpg) |
+| ![Quest tracker and guide arrow](docs/still-tracker.jpg) | ![World map](docs/still-worldmap.jpg) |
 
 ## Run
 Double-click `index.html`. No server, no network, no install (art is in `assets/`, see CREDITS.md). Works from `file://` in any current browser. Progress auto-saves to localStorage (older v1-v3 saves migrate and keep what they can use, plus some Embers). "New game" erases it.
@@ -31,7 +32,9 @@ Double-click `index.html`. No server, no network, no install (art is in `assets/
 | I | Inventory: 30-slot bag, Key Items tab, Use / Equip / Drop / Sort |
 | Q | Equipment: paper doll, 10 slots, stats with previews (also a button in the Menu and a tab in the Inventory) |
 | J | Quest log (`!` = quest to start, `?` = ready to turn in) |
-| M | World map (a minimap is always on screen) |
+| M | Map of the current area (a minimap is always on screen) |
+| O | World map: every area on parchment, with fog until you visit (also the World button under the minimap) |
+| G | Guide arrow on / off |
 | C | Menu (jobs, sound, buttons) |
 | N | Mute / unmute |
 | Esc | Close windows, or disengage and stop walking |
@@ -58,8 +61,11 @@ Zone lines fade between zones. Level cap is 20.
 | Scorched Pass | 10-15 | 3 monster types, NM Slagmaw, the Dark Cave and the boss. Gate needs quest M3 |
 The boss (Lv 17) still needs a party: solo you lose, with three Trusts you win.
 
-## Quests
-14 quests: kill, fetch, gather, talk and deliver. A main story chain (M1-M5) ends at the boss, side quests (S1-S5) add Embers and items, and four Trust quest lines unlock Orsa, Lissel, Corvin and Rook. Quests can ask for items. The tracker shows the active quest. Accepting, progress and turn-in write gold lines in the Battle Log, a QUEST COMPLETE banner lists the Embers, XP and items, and a short jingle plays.
+## Quests and the story
+**Main story:** 12 quests (M1-M12, marked with a gold star over NPC heads and in the quest log) in four chapters, each with a title card: *The Dimming Ember* (town and Ashfield), *The Silent Wood* (Whisperwood and Weaveclaw), *Ash and Iron* (the Scorched Pass, the Dark Cave and Old Slagmaw), *The Cinderlord* (the four banners, the boss, and the fountain). Story scenes are short dialogs with a name plate per speaker. Chapter 1 opens the north gate, and finishing Whisperwood (M6) opens the Scorched Pass. Rewards grow with each chapter.
+**Side quests:** errands (S1-S5) and four Trust quests that unlock Orsa, Lissel, Corvin and Rook.
+**Tracking:** open the quest log (J) and press Track on one quest (a new main quest is tracked for you). The tracker under the minimap shows its name, the current step and the distance. A guide arrow beside your character points at the target, with a glowing ring and light beam on the exact spot, and fades as you arrive. If the target is in another area, the arrow points to the nearest exit that leads there. The target and route also show on the minimap, the area map (M) and the world map (O). Press G to hide the arrow.
+**World map (O):** every area drawn with its name and level range, the roads between them, you, and the tracked target and route. Areas you have not visited are greyed out. Click an area to see its shops, quest givers, monsters, notorious monsters, landmarks and exits. Quests can ask for items. The tracker shows the active quest. Accepting, progress and turn-in write gold lines in the Battle Log, a QUEST COMPLETE banner lists the Embers, XP and items, and a short jingle plays.
 
 ## Jobs, levels and items
 Switching main job rebuilds the hotbar from the new jobs. Each job keeps its own level and XP. The sub job level is floor(main / 2), capped by the sub job's own level. Monsters drop items, and gear goes into the bag (a free slot auto-equips).
@@ -107,7 +113,7 @@ Hover a Trust button or row to read what each does. Trusts match your main job l
 `?demo` runs a scripted playthrough. `tools/record-gif.js` steps it frame by frame over the Chrome DevTools protocol (headless Edge or Chrome) and `ffmpeg` builds `docs/gameplay.gif`. `?shot=<mode>` and `?autotest` are used for headless screenshots and checks.
 
 ## Files
-`index.html`, `style.css`, `data.js` (jobs, monsters, items, quests), `world.js` (zones), `core.js` (engine, no DOM), `town.js`, `items.js`, `quests.js`, `gear.js` (equipment, sets, looks), `sprites.js`, `render2d.js`, `audio.js`, `tracks.js` (music), `game.js` (input, panels, HUD), `assets/` (LPC layers), `tools/` (patch, asset and scan scripts), `test.js` (`node test.js`), `test-music.js`, `MUSIC.md`, `CREDITS.md` (art licenses: CC-BY-SA 3.0 / GPL 3.0).
+`index.html`, `style.css`, `data.js` (jobs, monsters, items, quests), `world.js` (zones), `core.js` (engine, no DOM), `town.js`, `items.js`, `quests.js`, `gear.js` (equipment, sets, looks), `guide.js` (tracked quest, waypoints, zone routes, world map layout), `sprites.js`, `render2d.js`, `audio.js`, `tracks.js` (music), `game.js` (input, panels, HUD), `assets/` (LPC layers), `tools/` (patch, asset and scan scripts), `test.js` (`node test.js`), `test-music.js`, `MUSIC.md`, `CREDITS.md` (art licenses: CC-BY-SA 3.0 / GPL 3.0).
 ## Security
 This repository is public. Do not commit credentials, API keys, tokens, `.env*`, `*.pem`/`*.key` files, cookies, logs or local paths that contain a user name. `.gitignore` blocks the common ones. `node tools/scan-secrets.js` scans tracked, staged and new files (exit code 1 means stop); run it before every commit and push. Keep `CREDITS.md`: the LPC art requires attribution.
 
