@@ -204,6 +204,7 @@
   }
   function switchTo(name) { if (!ctx) return; var fade = TR[name].fade; if (cur) drop(cur, Math.min(fade * 1.3 + 0.1, 2.4)); cur = startTrack(name, fade); }
   function tick() {
+    if (amb.on && ctx && !st.muted && Math.random() < 0.012) chirp();
     if (!ctx || !cur || document.hidden) return;
     var now = ctx.currentTime;
     if (st.muted || st.mus <= 0.001) { cur.next = Math.max(cur.next, now + 0.1); if (cur.once) switchTo(want); return; }
@@ -211,7 +212,16 @@
     if (cur.once && cur.i >= cur.total) { if (!cur.endAt) cur.endAt = cur.next + 1.2; if (now >= cur.endAt) switchTo(want); }
   }
 
+  /* town ambience, very soft under the music: fountain burble, market murmur, the odd bird */
+  var amb = { on: false, nodes: null };
+  function ambInit() {
+    if (amb.nodes || !ctx) return;
+    function loop(ft, f0, q) { var s = ctx.createBufferSource(); s.buffer = nbuf; s.loop = true; var fl = ctx.createBiquadFilter(); fl.type = ft; fl.frequency.value = f0; fl.Q.value = q; var gn = ctx.createGain(); gn.gain.value = 0; s.connect(fl); fl.connect(gn); gn.connect(sfx); s.start(); return gn; }
+    amb.nodes = { f: loop('bandpass', 2400, 0.5), m: loop('bandpass', 520, 0.9) };
+  }
+  function chirp() { var t = ctx.currentTime, f = 3000 + Math.random() * 1800, n = 2 + (Math.random() * 3 | 0); for (var i = 0; i < n; i++) tone(f * (1 + i * 0.1), t + i * 0.1, 0.07, 'sine', 0.03, f * 1.3); }
   window.Snd = {
+    amb: function (town, nearF, nearM) { if (!ctx) return; ambInit(); var n = ctx.currentTime; amb.on = !!town; amb.nodes.f.gain.setTargetAtTime(town ? 0.05 * nearF : 0, n, 0.4); amb.nodes.m.gain.setTargetAtTime(town ? 0.03 * nearM * (0.65 + 0.35 * Math.sin(n * 0.9)) : 0, n, 0.5); },
     start: function () {
       if (ctx) { if (ctx.state === 'suspended') ctx.resume(); return; }
       var AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;

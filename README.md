@@ -11,6 +11,7 @@ A single-player browser RPG in a 16-bit pixel style: a walled town, shops, quest
 | ![Town](docs/still-town.jpg) | ![Shop](docs/still-shop.jpg) |
 | ![Inventory](docs/still-inventory.jpg) | ![Map](docs/still-map.jpg) |
 | ![Fight](docs/still-fight.jpg) | ![Level up](docs/still-levelup.jpg) |
+| ![Equipment](docs/still-equipment.jpg) | ![Gear looks](docs/still-gear-looks.jpg) |
 
 ## Run
 Double-click `index.html`. No server, no network, no install (art is in `assets/`, see CREDITS.md). Works from `file://` in any current browser. Progress auto-saves to localStorage (older v1-v3 saves migrate and keep what they can use, plus some Embers). "New game" erases it.
@@ -27,7 +28,8 @@ Double-click `index.html`. No server, no network, no install (art is in `assets/
 | Space | Strongest weapon skill (needs 1000+ TP) |
 | 1-9 | Hotbar (also clickable) |
 | H | Herb Tonic |
-| I | Inventory: 30-slot bag, Key Items tab, 9 equipment slots, Use / Equip / Drop / Sort |
+| I | Inventory: 30-slot bag, Key Items tab, Use / Equip / Drop / Sort |
+| Q | Equipment: paper doll, 10 slots, stats with previews (also a button in the Menu and a tab in the Inventory) |
 | J | Quest log (`!` = quest to start, `?` = ready to turn in) |
 | M | World map (a minimap is always on screen) |
 | C | Menu (jobs, sound, buttons) |
@@ -35,7 +37,16 @@ Double-click `index.html`. No server, no network, no install (art is in `assets/
 | Esc | Close windows, or disengage and stop walking |
 
 ## Town, Embers and shops
-You start in **Emberfall**, a walled safe town with 14 NPCs (some walk routes, some stand still). Monsters and quests pay Embers; a floating "+12 Embers" and a log line show each drop, and the wallet sits in the Party window. Shops sell magic scrolls (Cure II, Stone, Gale, Thunder and more), guild manuals, weapons and armor, and items. You can sell from the inventory. The inn restores HP/MP and saves. A new character knows only auto-attack and one skill per job; the rest is bought and learned from scrolls and manuals.
+You start in **Emberfall**, a walled safe town laid out in districts: a winding cobbled road from the south gate to the north gate past a fountain plaza, dirt lanes to a market square, a quiet west lane of cottages with gardens, a river with two bridges, a temple on a raised terrace, the barracks by the north gate, the Hunters' Lodge in the woods, and the Mage Tower with its courtyard beside a pond and dock. Houses face different ways (front doors, side doors), with thatch, slate, tile and shingle roofs, chimney smoke, market stalls, wells, fences, laundry lines, lamps that flicker, hens, a cat and sparrows that fly off when you come close. Soft fountain, market and bird sounds play under the music. The town has 16 NPCs (some walk routes, some stand still). Monsters and quests pay Embers; a floating "+12 Embers" and a log line show each drop, and the wallet sits in the Party window. Shops sell magic scrolls (Cure II, Stone, Gale, Thunder and more), guild manuals, weapons and armor, and items. You can sell from the inventory. The inn restores HP/MP and saves. A new character knows only auto-attack and one skill per job; the rest is bought and learned from scrolls and manuals.
+
+## Equipment
+Press **Q**. The window shows a paper doll in the middle and ten slots around it: Main, Sub, Ranged, Head, Body, Hands, Legs, Feet, Neck, Ring. Click a slot to list the gear in your bag that fits it. Gear your job or level cannot use is greyed and shows its requirement (for example Lv 5 WAR/PLD). Click or drag to equip or remove. Hover an item to preview the stat changes in green and red.
+- **Stats in combat:** weapon damage and delay, Defense, STR/DEX/VIT/AGI/INT/MND, Attack, Accuracy, Evasion, Haste, Enmity (+ or -), Cure potency, Magic Attack and Refresh all feed the combat math.
+- **Job rules:** heavy plate for WAR and PLD, robes and staves for WHM and BLM, leather and daggers for THF, bows for THF and RNG. Changing main job puts gear the new job cannot wear back in your bag. Each job remembers its own gear, and a job you try for the first time gives you its starter weapon.
+- **Sets:** Ironwarden (WAR/PLD), Sage's Mantle (WHM/BLM), Nightstalker (THF) and Windrunner (THF/RNG). Set bonuses at 2, 3 and 5 pieces show in the tooltip. Pieces come from shops, monster drops, notorious monsters and quest rewards.
+- **Looks:** head, body, legs, feet, weapon and shield change how your character looks, with walk, slash and cast animations in step. Sets have their own colors. Trusts keep their own outfits. Hands, neck, ring and ranged gear have no visible layer yet.
+- **Starter gear:** a new character wears a starter set. Old saves get one too.
+- **Shops** sort gear by slot, show the requirement, and ask Equip now? after a purchase.
 
 ## Zones
 Zone lines fade between zones. Level cap is 20.
@@ -48,7 +59,7 @@ Zone lines fade between zones. Level cap is 20.
 The boss (Lv 17) still needs a party: solo you lose, with three Trusts you win.
 
 ## Quests
-14 quests: kill, fetch, gather, talk and deliver. A main story chain (M1-M5) ends at the boss, side quests (S1-S5) add Embers and items, and four Trust quest lines unlock Orsa, Lissel, Corvin and Rook. Quests can ask for items. The tracker shows the active quest.
+14 quests: kill, fetch, gather, talk and deliver. A main story chain (M1-M5) ends at the boss, side quests (S1-S5) add Embers and items, and four Trust quest lines unlock Orsa, Lissel, Corvin and Rook. Quests can ask for items. The tracker shows the active quest. Accepting, progress and turn-in write gold lines in the Battle Log, a QUEST COMPLETE banner lists the Embers, XP and items, and a short jingle plays.
 
 ## Jobs, levels and items
 Switching main job rebuilds the hotbar from the new jobs. Each job keeps its own level and XP. The sub job level is floor(main / 2), capped by the sub job's own level. Monsters drop items, and gear goes into the bag (a free slot auto-equips).
@@ -96,7 +107,7 @@ Hover a Trust button or row to read what each does. Trusts match your main job l
 `?demo` runs a scripted playthrough. `tools/record-gif.js` steps it frame by frame over the Chrome DevTools protocol (headless Edge or Chrome) and `ffmpeg` builds `docs/gameplay.gif`. `?shot=<mode>` and `?autotest` are used for headless screenshots and checks.
 
 ## Files
-`index.html`, `style.css`, `data.js` (jobs, monsters, items, quests), `world.js` (zones), `core.js` (engine, no DOM), `town.js`, `items.js`, `quests.js`, `sprites.js`, `render2d.js`, `audio.js`, `tracks.js` (music), `game.js` (input, panels, HUD), `assets/` (LPC layers), `tools/` (patch, asset and scan scripts), `test.js` (`node test.js`), `test-music.js`, `MUSIC.md`, `CREDITS.md` (art licenses: CC-BY-SA 3.0 / GPL 3.0).
+`index.html`, `style.css`, `data.js` (jobs, monsters, items, quests), `world.js` (zones), `core.js` (engine, no DOM), `town.js`, `items.js`, `quests.js`, `gear.js` (equipment, sets, looks), `sprites.js`, `render2d.js`, `audio.js`, `tracks.js` (music), `game.js` (input, panels, HUD), `assets/` (LPC layers), `tools/` (patch, asset and scan scripts), `test.js` (`node test.js`), `test-music.js`, `MUSIC.md`, `CREDITS.md` (art licenses: CC-BY-SA 3.0 / GPL 3.0).
 ## Security
 This repository is public. Do not commit credentials, API keys, tokens, `.env*`, `*.pem`/`*.key` files, cookies, logs or local paths that contain a user name. `.gitignore` blocks the common ones. `node tools/scan-secrets.js` scans tracked, staged and new files (exit code 1 means stop); run it before every commit and push. Keep `CREDITS.md`: the LPC art requires attribution.
 

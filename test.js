@@ -117,7 +117,7 @@ var P4 = ['tank', 'healer', 'mage', 'ranger'], solo = 0, wins3 = {};
   g.setZone('ashfield'); for (i = 0; i < 4; i++) { var j = g.mons.filter(function (x) { return x.kind === 'jackal' && !x.dead; })[0]; g.monDied(j); j.dead = true; } g.setZone('town'); g.talk(npc('elder')); assert(g.qDone('M1'), 'M1 done');
   g.talk(npc('elder')).choices[0].run(); assert.strictEqual(g.count('ward_stone'), 1, 'M2 gives the Warding Stone'); g.setZone('ashfield'); g.p.x = 100; g.p.y = 100; assert(g.useItem('ward_stone') === true && g.count('ward_stone') === 1, 'cannot use the stone away from the shrine'); g.p.x = 1900; g.p.y = 760; assert(g.useItem('ward_stone') && g.sv.quests.M2.s === 1, 'using the stone at the shrine advances M2');
   /* zone gates and every zone loads */
-  g.setZone('town'); g.p.x = 700; g.p.y = 20; g.lineCd = 0; g.step(0.1, { dx: 0, dy: 0 }); assert.strictEqual(g.zoneId, 'town', 'the north gate is sealed until Light the Ward is done'); g.sv.quests.M2 = { done: 1 }; g.p.x = 700; g.p.y = 20; g.lineCd = 0; g.step(0.1, { dx: 0, dy: 0 }); assert.strictEqual(g.zoneId, 'whisper', 'north gate opens after M2');
+  g.setZone('town'); g.p.x = 1300; g.p.y = 20; g.lineCd = 0; g.step(0.1, { dx: 0, dy: 0 }); assert.strictEqual(g.zoneId, 'town', 'the north gate is sealed until Light the Ward is done'); g.sv.quests.M2 = { done: 1 }; g.p.x = 1300; g.p.y = 20; g.lineCd = 0; g.step(0.1, { dx: 0, dy: 0 }); assert.strictEqual(g.zoneId, 'whisper', 'north gate opens after M2');
   ['town', 'ashfield', 'whisper', 'scorch'].forEach(function (z) { g.setZone(z); assert(g.Z.name && g.p.x > 0 && g.p.y > 0 && g.Z.lines.length, z + ' loads'); g.step(0.1, { dx: 0, dy: 0 }); });
   g.setZone('scorch'); assert(g.mons.some(function (m) { return m.kind === 'boss'; }), 'the boss lives in Scorched Pass');
   Object.keys(E.quests).forEach(function (id) { var q = E.quests[id]; assert(q.steps.length && q.rw && q.offer, id + ' is complete'); q.steps.forEach(function (st) { if (st.kind) assert(E.mons[st.kind], id + ': unknown monster ' + st.kind); if (st.item) assert(E.items[st.item], id + ': unknown item ' + st.item); }); Object.keys(q.rw.items || {}).forEach(function (k) { assert(E.items[k], id + ': unknown reward ' + k); }); });
@@ -173,6 +173,21 @@ var P4 = ['tank', 'healer', 'mage', 'ranger'], solo = 0, wins3 = {};
   assert(/Quest complete: /.test(txt) && txt.indexOf('You obtain ' + R.embers + ' Embers.') >= 0 && /You gain \d+ experience points\./.test(txt), 'quest log lines'); assert.strictEqual(q.sv.embers, e0 + R.embers, 'Embers paid'); assert(q.sv.jobs.WAR.lv > lv0 || q.sv.jobs.WAR.xp > x0, 'XP paid');
   Object.keys(R.items).forEach(function (k) { assert(q.count(k) + (q.sv.gear[E.items[k].slot] === k ? 1 : 0) >= 1 && txt.indexOf(E.items[k].n) >= 0, 'item reward ' + k); }); assert(q.questBanner && q.questBanner.rows.length >= 3, 'quest banner data');
   console.log('equipment and quest reward tests OK');
+})();/* the town: districts, variety, and everything (people, gates, arrival points) can be reached on foot */
+(function () {
+  var assert = require('assert'), E = require('./core.js').ED, Z = E.zones.town, st = 8, nx = Math.floor(Z.W / st), ny = Math.floor(Z.H / st);
+  function blocked(x, y) { if (x < 24 || y < 24 || x > Z.W - 24 || y > Z.H - 24) return true; if (Z.pond && Math.hypot((x - Z.pond.x) / Z.pond.rx, (y - Z.pond.y) / Z.pond.ry) < 1.02) return true; return Z.solids.some(function (s) { return s.r !== undefined ? Math.hypot(x - s.cx, y - s.cy) < s.r + 8 : (x > s.x - 8 && x < s.x + s.w + 8 && y > s.y - 4 && y < s.y + s.h + 4); }); }
+  var seen = {}, q = [[Math.round(Z.start.x / st), Math.round(Z.start.y / st)]]; seen[q[0][0] + ',' + q[0][1]] = 1; assert(!blocked(Z.start.x, Z.start.y), 'the start tile is open');
+  while (q.length) { var c = q.pop(); for (var dx = -1; dx <= 1; dx++) for (var dy = -1; dy <= 1; dy++) { var a = c[0] + dx, b = c[1] + dy, k = a + ',' + b; if ((dx || dy) && !seen[k] && a >= 0 && b >= 0 && a < nx && b < ny && !blocked(a * st, b * st)) { seen[k] = 1; q.push([a, b]); } } }
+  function reach(x, y) { for (var r = 0; r <= 2; r++) for (var dx = -r; dx <= r; dx++) for (var dy = -r; dy <= r; dy++) if (seen[(Math.round(x / st) + dx) + ',' + (Math.round(y / st) + dy)]) return true; return false; }
+  Z.npcs.forEach(function (n) { assert(!blocked(n.x, n.y), n.id + ' does not stand inside a wall or a prop'); assert(reach(n.x, n.y), n.id + ' can be reached on foot'); (n.route || []).forEach(function (p) { assert(!blocked(p[0], p[1]) && reach(p[0], p[1]), n.id + ' route point is walkable'); }); });
+  Z.lines.forEach(function (l) { assert(reach(l.x + l.w / 2, l.y + l.h / 2 + (l.y < 100 ? 60 : -30)), 'gate ' + l.label + ' can be reached'); });
+  Object.keys(E.zones).forEach(function (zid) { E.zones[zid].lines.forEach(function (l) { if (l.to === 'town') assert(reach(l.sx, l.sy), 'arrival from ' + zid + ' can walk into town'); }); });
+  assert(Z.buildings.filter(function (b) { return b.kind !== 'cottage'; }).every(function (b) { return Z.npcs.length; })); ['hall', 'inn', 'magic', 'guild', 'forge', 'goods', 'temple', 'tower', 'barracks', 'lodge'].forEach(function (id) { assert(Z.buildings.some(function (b) { return b.id === id; }), 'building ' + id); });
+  var faces = {}, roofs = {}; Z.buildings.forEach(function (b) { faces[b.face] = 1; if (b.roof) roofs[b.roof] = 1; }); assert(Object.keys(faces).length === 3 && Object.keys(roofs).length >= 4, 'houses face different ways and have different roofs');
+  assert(Z.bridges.length === 2 && Z.chimneys.length >= 6 && Z.props.length >= 30 && Z.fences.length >= 6, 'the town has bridges, chimneys, props and fences');
+  assert(Z.surf(Z.bridges[0][0] + 20, (Z.river.y0 + Z.river.y1) / 2) === 'bridge' && Z.surf(100, (Z.river.y0 + Z.river.y1) / 2) === 'water' && Z.surf(Z.plaza.x, Z.plaza.y + 60) === 'plaza', 'ground types');
+  console.log('town layout tests OK');
 })();console.log('bodies closer than 60% of their radii: ' + deep + ' of ' + total + ' checks');
 var assert = require('assert');
 assert(deep / total < 0.01, 'too much overlap');
