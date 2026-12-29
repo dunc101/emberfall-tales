@@ -8,7 +8,7 @@
 
   function Game(save) {
     this.t = 0; this.logs = []; this.fx = []; this.ev = []; this.fxN = 0; this.nid = 1; this.chain = null; this.burst = null;
-    this.sv = Game.migrate(save || { jobs: {}, main: 'WAR', sub: 'WHM', gear: {}, tonics: 1, bossKills: 0, fresh: true });
+    this.sv = Game.migrate(save || { jobs: {}, main: 'WAR', sub: 'WHM', gear: {}, inv: { tonic: 1 }, bossKills: 0, fresh: true });
     var sv = this.sv;
     JOBLIST.forEach(function (j) { if (!sv.jobs[j]) sv.jobs[j] = { lv: 1, xp: 0 }; });
     sv.gear = sv.gear || {};
@@ -22,7 +22,8 @@
   var G = Game.prototype;
   /* save v4: Embers, known skills, inventory, quests, trust unlocks. Older saves keep everything they could use and get some Embers. */
   Game.migrate = function (sv) {
-    var fresh = sv.fresh; delete sv.fresh; sv.jobs = sv.jobs || {}; sv.gear = sv.gear || {}; sv.inv = sv.inv || {}; sv.quests = sv.quests || {}; sv.tr = sv.tr || {}; sv.known = sv.known || {};
+    var fresh = sv.fresh; delete sv.fresh; sv.jobs = sv.jobs || {}; sv.gear = sv.gear || {}; sv.inv = sv.inv || {}; sv.quests = sv.quests || {}; sv.tr = sv.tr || {}; sv.known = sv.known || {}; sv.keys = sv.keys || {};
+    if (sv.tonics) { sv.inv.tonic = (sv.inv.tonic || 0) + sv.tonics; } delete sv.tonics; if (!sv.v && !fresh && !sv.inv.tonic) sv.inv.tonic = 1;
     if (!sv.v || sv.v < 4) {
       if (fresh) { ED.starter.forEach(function (k) { sv.known[k] = 1; }); sv.embers = 40; }
       else {
@@ -43,12 +44,13 @@
   /* visual events for the front end: kind, source, target, display name, extra */
   G.emit = function (k, s, d, name, x) { this.ev.push({ k: k, s: s, d: d, name: name, x: x, t: this.t }); if (this.ev.length > 200) this.ev.shift(); };
   G.main = function () { return this.sv.jobs[this.sv.main]; };
-  G.subLv = function () { return Math.floor(this.sv.jobs[this.sv.sub].lv / 2); };
+  /* sub job level: half the main level, but never above the sub job's own level */
+  G.subLv = function () { return Math.min(Math.floor(this.main().lv / 2), this.sv.jobs[this.sv.sub].lv); };
 
   /* ---------- player stats ---------- */
   G.recalc = function (full) {
     var sv = this.sv, p = this.p, mj = ED.jobs[sv.main], sj = ED.jobs[sv.sub], ml = this.main().lv, sl = this.subLv(), g = { def: 0, atk: 0, dmg: 0, hp: 0, mp: 0 };
-    ['weapon', 'body', 'charm', 'ring'].forEach(function (s) { var it = ED.items[sv.gear[s]]; if (it) { for (var k in g) g[k] += it[k] || 0; } });
+    ED.slots.forEach(function (s) { var it = ED.items[sv.gear[s]]; if (it) { for (var k in g) g[k] += it[k] || 0; } });
     var rh = p.mhp ? p.hp / p.mhp : 1, rm = p.mmp ? p.mp / p.mmp : 1;
     p.lvl = ml;
     p.mhp = Math.round(lin(mj.hp, ml) + g.hp + (sl ? lin(sj.hp, sl) * 0.25 : 0));
@@ -58,7 +60,7 @@
     p.wdmg = mj.wep.dmg + g.dmg; p.delay = mj.wep.delay;
     if (full) { p.hp = p.mhp; p.mp = p.mmp; } else { p.hp = Math.max(1, Math.round(p.mhp * rh)); p.mp = Math.round(p.mmp * rm); }
   };
-  G.ea = function (e) { var a = e.atk; if (e.buffs.berserk > this.t) a *= 1.3; return a; };
+  G.ea = function (e) { var a = e.atk; if (e.buffs.berserk > this.t) a *= 1.3; if (e.buffs.pie > this.t) a += 3; return a; };
   G.ed = function (e) { var d = e.def; if (e.buffs.berserk > this.t) d *= 0.8; if (e.buffs.protect > this.t) d = d * 1.25 + 6; return d; };
   /* level at which player can use an ability/ws (0 if not available) */
   G.abilLv = function (id) {
@@ -127,8 +129,9 @@
   G.changeJob = function (main, sub) {
     if (!this.inCamp()) { this.log('You can only change jobs inside the town.', 'sys'); return false; }
     if (this.inCombat()) { this.log('Not while enemies are chasing you.', 'sys'); return false; }
-    if (main === sub) { this.log('Main and sub job must differ.', 'sys'); return false; }
-    this.sv.main = main; this.sv.sub = sub; this.p.engaged = false; this.p.cast = null; this.p.tp = 0; this.recalc(true);
+    if (main === this.sv.main && sub === this.sv.sub) return true;
+    if (main === sub) { sub = this.sv.main !== main ? this.sv.main : Object.keys(ED.jobs).filter(function (j) { return j !== main; })[0]; }
+    this.sv.main = main; this.sv.sub = sub; this.p.engaged = false; this.p.cast = null; this.p.tp = 0; this.recalc(true); this.trusts.forEach(function (t) { var d = this.tdef(t.tid); this.setTrustLevel(t, d, this.main().lv); }, this);
     this.log('Job set: ' + ED.jobs[main].n + ' ' + this.main().lv + ' / ' + ED.jobs[sub].n + ' ' + this.subLv() + '.', 'sys'); this.persist(); return true;
   };
 
@@ -182,6 +185,7 @@
       if (j.lv >= ED.maxLv) j.xp = 0;
     }
     d.drops.forEach(function (dr) { if (Math.random() < dr[1]) self.give(dr[0]); });
+    if (d.mats) d.mats.forEach(function (dr) { if (Math.random() < dr[1]) self.give(dr[0]); });
     var emb = Math.max(1, Math.round((3 + m.lvl * 2.4) * (d.emb || 1) * rnd(0.8, 1.25))); this.addEmbers(emb); this.text(m, '+' + emb + ' Embers', '#ffd040'); this.log('You find ' + emb + ' Embers.', 'loot');
     if (d.boss) { this.sv.bossKills++; this.log('Cinderlord Orrath crumbles to embers. Emberfall is quiet.', 'level'); }
     this.persist();
@@ -303,7 +307,7 @@
     else if (id === 'steal') {
       this.addHate(dst, src, 60);
       if (dst.stolen) this.log('The ' + dst.name + ' has nothing left to steal.', 'info');
-      else { dst.stolen = true; if (Math.random() < 0.65) { this.sv.tonics++; this.log('You steal a Herb Tonic from the ' + dst.name + '!', 'loot'); } else this.log('You fail to steal anything.', 'info'); }
+      else { dst.stolen = true; if (Math.random() < 0.65) { this.addItem('tonic'); this.log('You steal a Herb Tonic from the ' + dst.name + '!', 'loot'); } else this.log('You fail to steal anything.', 'info'); }
     } else if (a.heal) {
       var amt = Math.min(dst.mhp - dst.hp, Math.round((a.heal[0] + a.heal[1] * lv) * rnd(0.92, 1.08) * (src.tid === 'tank' ? 0.6 : 1)));
       dst.hp += amt; this.text(dst, '+' + amt, '#7f7'); this.log(nm + ' cast' + (src.isPlayer ? '' : 's') + ' ' + a.n + ' on ' + (dst.isPlayer ? 'you' : dst.name) + ': +' + amt + ' HP.', 'heal');
@@ -488,5 +492,5 @@
   Game.load = function () { try { var s = localStorage.getItem('emberfall_save_v4') || localStorage.getItem('emberfall_save_v3') || localStorage.getItem('emberfall_save_v2') || localStorage.getItem('emberfall_save_v1'); var o = s ? JSON.parse(s) : null; if (o && (!o.jobs || !ED.jobs[o.main] || !ED.jobs[o.sub])) return null; return o; } catch (e) { return null; } };
 
   var out = { Game: Game, ED: ED };
-  if (typeof module !== 'undefined') { module.exports = out; require('./world.js'); require('./town.js'); } else window.Emberfall = out;
+  if (typeof module !== 'undefined') { module.exports = out; require('./world.js'); require('./town.js'); require('./items.js'); } else window.Emberfall = out;
 })();

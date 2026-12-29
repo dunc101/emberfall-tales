@@ -63,9 +63,9 @@ ED.chain = {
 };
 ED.mons = {
   hare: { n: 'Cinder Hare', lv: [1, 3], hp: [18, 10], atk: [3, 1.6], def: [0, 0.4], delay: 3, xp: 14, spd: 75, r: 11, aggro: 110, weak: { blizzard: 1.5, fire: 0.5 }, col: '#e0803a',
-    drops: [['tonic', 0.25], ['pelt', 0.1]], n2: 8 },
+    drops: [['tonic', 0.12], ['pelt', 0.05], ['leather_cap', 0.04]], mats: [['hare_pelt', 0.55], ['sun_petal', 0.12]], n2: 8 },
   gnasher: { n: 'Thornback Gnasher', lv: [3, 6], hp: [30, 18], atk: [4, 2.0], def: [1, 0.7], delay: 3.2, xp: 22, spd: 60, r: 15, aggro: 130, weak: { fire: 1.5, blizzard: 0.75 }, col: '#5a7a3a',
-    tpMove: { n: 'Thorn Rush', mult: 1.8 }, drops: [['tonic', 0.25], ['fang', 0.12], ['charm', 0.12]], n2: 5 },
+    tpMove: { n: 'Thorn Rush', mult: 1.8 }, drops: [['tonic', 0.1], ['fang', 0.08], ['charm', 0.08], ['leather_boots', 0.04]], mats: [['gnasher_fang', 0.5], ['ember_shard', 0.14]], n2: 5 },
   boss: { n: 'Cinderlord Orrath', lv: [10, 10], hp: [350, 100], atk: [18, 4.0], def: [4, 1.3], delay: 3.5, xp: 300, spd: 50, r: 26, aggro: 150, weak: { blizzard: 1.4 }, col: '#b02818',
     tpMove: { n: 'Emberfall Nova', mult: 1.2, aoe: 230 }, drops: [['ring', 1], ['plate', 0.6]], n2: 1, boss: true, emb: 8 }
 };

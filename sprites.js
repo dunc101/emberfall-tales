@@ -184,6 +184,32 @@
     else if (kind === 'banner') { rect(g, 11, 2, 2, 36, '#3a3a44'); rect(g, 3, 4, 8, 22, '#a83a2a'); rect(g, 3, 24, 8, 4, '#a83a2a'); rect(g, 5, 10, 4, 4, '#ffd860'); }
     SP.bcache['d' + kind] = outline(c, '#1a0f14'); return SP.bcache['d' + kind];
   };
+  /* ---------- 16x16 item icons, drawn in code ---------- */
+  var IC = {};
+  SP.icon = function (id, it) {
+    if (IC[id]) return IC[id]; var c = cv(16, 16), g = c.getContext('2d'), R = function (x, y, w, h, col) { rect(g, x, y, w, h, col); }, tier = /bronze/.test(id) ? ['#c88a4a', '#e8b070'] : /steel|plate/.test(id) ? ['#c8d0e0', '#f0f4ff'] : /gold/.test(id) ? ['#e8c040', '#fff0a0'] : /silver/.test(id) ? ['#c0c8d4', '#ffffff'] : /iron|chain/.test(id) ? ['#9aa0b0', '#d0d6e4'] : ['#a07850', '#c8a070'];
+    var sl = it && it.slot;
+    if (sl === 'weapon') { R(7, 1, 2, 10, tier[0]); R(7, 1, 1, 10, tier[1]); R(4, 11, 8, 2, '#6a4a2a'); R(7, 13, 2, 3, '#4a3018'); }
+    else if (sl === 'sub') { R(3, 2, 10, 8, tier[0]); R(4, 10, 8, 2, tier[0]); R(6, 12, 4, 2, tier[0]); R(3, 2, 10, 2, tier[1]); R(7, 4, 2, 8, '#a83a2a'); }
+    else if (sl === 'head') { R(3, 4, 10, 7, tier[0]); R(3, 4, 10, 2, tier[1]); R(3, 9, 3, 4, tier[0]); R(10, 9, 3, 4, tier[0]); R(5, 8, 6, 2, '#1a1018'); }
+    else if (sl === 'body') { R(3, 3, 10, 11, tier[0]); R(1, 3, 3, 6, tier[0]); R(12, 3, 3, 6, tier[0]); R(6, 3, 4, 2, '#1a1018'); R(3, 3, 10, 2, tier[1]); R(3, 10, 10, 1, '#4a3a2a'); }
+    else if (sl === 'hands') { R(4, 3, 8, 8, tier[0]); R(3, 5, 2, 4, tier[0]); R(4, 11, 8, 3, tier[1]); R(5, 1, 1, 3, tier[0]); R(7, 1, 1, 3, tier[0]); R(9, 1, 1, 3, tier[0]); }
+    else if (sl === 'legs') { R(3, 2, 10, 4, tier[0]); R(3, 6, 4, 8, tier[0]); R(9, 6, 4, 8, tier[0]); R(3, 2, 10, 1, tier[1]); R(3, 13, 4, 1, tier[1]); R(9, 13, 4, 1, tier[1]); }
+    else if (sl === 'feet') { R(3, 3, 5, 9, tier[0]); R(3, 11, 10, 3, tier[0]); R(3, 3, 5, 1, tier[1]); R(3, 13, 10, 1, '#2a1a10'); }
+    else if (sl === 'ring') { R(5, 5, 6, 6, '#e8c040'); R(7, 7, 2, 2, '#00000000'); g.clearRect(7, 7, 2, 2); R(6, 2, 4, 3, '#ff6a30'); R(7, 2, 2, 1, '#ffe090'); }
+    else if (sl === 'charm') { R(7, 1, 2, 5, '#6a4a2a'); R(4, 6, 8, 8, '#c8a050'); R(5, 7, 6, 6, tier[1] === '#c8a070' ? '#e8d090' : tier[1]); R(7, 9, 2, 2, '#a83a2a'); }
+    else if (it && it.learn) { var sp = ED.abil[it.learn] && ED.abil[it.learn].kind === 'spell'; if (sp) { R(3, 2, 10, 12, '#e8d8a8'); R(3, 2, 10, 1, '#c8b078'); R(3, 13, 10, 1, '#c8b078'); R(5, 4, 6, 1, '#6a5a3a'); R(5, 6, 6, 1, '#6a5a3a'); R(5, 8, 4, 1, '#6a5a3a'); var el = (ED.abil[it.learn].el || it.learn); R(9, 9, 4, 4, /fire/.test(el) ? '#e04a20' : /blizz/.test(el) ? '#4a9ae0' : /stone/.test(el) ? '#a08050' : /gale/.test(el) ? '#40c080' : /thunder/.test(el) ? '#e0c020' : /cure|protect|smite/.test(el) ? '#f0f0d0' : '#9a7ae0'); } else { R(3, 2, 10, 12, '#6a3a2a'); R(3, 2, 2, 12, '#4a2a1a'); R(5, 4, 7, 1, '#e8d890'); R(5, 6, 7, 1, '#e8d890'); R(6, 9, 5, 4, '#c8a040'); } }
+    else if (id === 'tonic') { R(6, 1, 4, 3, '#a07850'); R(5, 4, 6, 2, '#d8d8e0'); R(3, 6, 10, 8, '#40b060'); R(4, 7, 3, 5, '#80e090'); }
+    else if (id === 'ether') { R(6, 1, 4, 3, '#a07850'); R(5, 4, 6, 2, '#d8d8e0'); R(3, 6, 10, 8, '#4a7ae0'); R(4, 7, 3, 5, '#90b8ff'); }
+    else if (id === 'hot_pie') { R(2, 6, 12, 7, '#c88a3a'); R(2, 5, 12, 2, '#e8aa5a'); R(4, 8, 2, 2, '#8a5a20'); R(9, 9, 2, 2, '#8a5a20'); R(2, 12, 12, 1, '#8a5a20'); }
+    else if (id === 'hare_pelt') { R(2, 4, 12, 9, '#e8883a'); R(3, 3, 10, 1, '#e8883a'); R(4, 6, 8, 5, '#f7b878'); R(2, 12, 3, 2, '#e8883a'); R(11, 12, 3, 2, '#e8883a'); }
+    else if (id === 'gnasher_fang') { R(5, 2, 6, 3, '#f4f0e0'); R(6, 5, 4, 4, '#f4f0e0'); R(7, 9, 2, 4, '#f4f0e0'); R(8, 13, 1, 2, '#f4f0e0'); R(5, 2, 1, 3, '#b8b4a0'); }
+    else if (id === 'sun_petal') { R(7, 8, 2, 7, '#3a8a3a'); R(5, 3, 6, 6, '#ffd040'); R(3, 5, 10, 2, '#ffd040'); R(7, 5, 2, 2, '#c07020'); }
+    else if (id === 'ember_shard') { R(7, 1, 2, 3, '#ffb040'); R(5, 4, 6, 4, '#ff7a20'); R(6, 8, 4, 4, '#d84a10'); R(7, 12, 2, 2, '#a83008'); R(6, 4, 2, 3, '#ffe090'); }
+    else if (it && it.key) { if (/lantern/.test(id)) { R(6, 1, 4, 2, '#6a5a3a'); R(4, 3, 8, 9, '#3a3a44'); R(5, 4, 6, 7, '#ffe090'); R(7, 5, 2, 4, '#ffffff'); R(4, 12, 8, 2, '#3a3a44'); } else if (/ward|stone|sigil/.test(id)) { R(4, 2, 8, 12, '#8a8a9a'); R(4, 2, 8, 2, '#b0b0c0'); R(6, 5, 4, 1, '#60e0ff'); R(7, 5, 2, 6, '#60e0ff'); R(5, 8, 6, 1, '#60e0ff'); } else if (/letter|note|seal|token/.test(id)) { R(2, 4, 12, 9, '#e8dcc0'); R(2, 4, 12, 1, '#b8a880'); R(7, 7, 2, 2, '#c03030'); } else if (/book/.test(id)) { R(3, 2, 10, 12, '#4a3a8a'); R(3, 2, 2, 12, '#2a1a5a'); R(6, 5, 5, 1, '#e8d890'); R(6, 8, 5, 3, '#c8a040'); } else { R(6, 2, 4, 4, '#e8c040'); R(7, 6, 2, 8, '#e8c040'); R(9, 10, 3, 2, '#e8c040'); R(9, 13, 2, 1, '#e8c040'); } }
+    else { R(3, 3, 10, 10, '#8a8a9a'); R(4, 4, 8, 8, '#b0b0c0'); }
+    IC[id] = outline(c, '#1a0f14').toDataURL(); return IC[id];
+  };
   SP.fountain = function (f) {
     var c = cv(96, 80), g = c.getContext('2d'); disc(g, 48, 52, 42, 24, '#6a6a74'); disc(g, 48, 50, 38, 21, '#8a8a94'); disc(g, 48, 50, 33, 17, f ? '#5a9ae0' : '#4a8ad0');
     for (var i = 0; i < 9; i++) rect(g, 22 + ((i * 17 + f * 9) % 54), 44 + ((i * 7) % 12), 6, 1, '#b0d8ff'); rect(g, 44, 18, 8, 32, '#9a9aa4'); rect(g, 44, 18, 3, 32, '#b4b4be'); disc(g, 48, 20, 12, 5, '#8a8a94'); disc(g, 48, 19, 9, 3, '#5a9ae0'); disc(g, 48, 12, 4, 3, '#b0d8ff');

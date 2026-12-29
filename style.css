@@ -75,3 +75,12 @@ button:hover { background: rgba(70, 92, 170, .9); } button:disabled { opacity: .
 #shophead { margin: 2px 0 6px; color: #ffd890; } #shoplist { overflow-y: auto; }
 .shoprow { display: grid; grid-template-columns: 1fr 90px 100px; gap: 8px; align-items: center; padding: 2px 4px; border-bottom: 1px solid rgba(169, 188, 240, .15); } .shoprow:hover { background: rgba(80, 100, 200, .2); }
 .shoprow .why { color: #8a93b0; font-size: 11px; } .shoprow .sp { text-align: right; color: #ffd890; } .shoprow button { width: 100%; }
+
+#w-inv { left: 50%; top: 46%; transform: translate(-50%, -50%); width: 700px; z-index: 6; }
+.invwrap { display: flex; gap: 12px; } .invleft { flex: 1; } .invright { width: 220px; }
+.invtabs { display: flex; gap: 4px; align-items: center; margin-bottom: 4px; } .invtabs button.on { background: rgba(110, 130, 220, .9); } #invcap { margin-left: auto; color: #ffd890; }
+#invgrid { display: grid; grid-template-columns: repeat(6, 56px); gap: 3px; } .cell { position: relative; width: 56px; height: 52px; background: rgba(8, 12, 40, .8); border: 1px solid #3a4a88; border-radius: 3px; cursor: pointer; display: flex; align-items: center; justify-content: center; } .cell:hover { border-color: #a9bcf0; } .cell.sel { border-color: #ffd890; box-shadow: 0 0 6px #ffd890; }
+.cell img { width: 32px; height: 32px; image-rendering: pixelated; } .cell i { position: absolute; right: 3px; bottom: 1px; font-size: 11px; font-style: normal; color: #fff; text-shadow: 1px 1px #000; }
+#invdetail { margin-top: 6px; min-height: 70px; } #invdetail .btns { display: flex; gap: 6px; margin-top: 4px; }
+.eqrow { display: flex; align-items: center; gap: 6px; padding: 2px 3px; border-bottom: 1px solid rgba(169, 188, 240, .15); cursor: pointer; } .eqrow:hover { background: rgba(80, 100, 200, .25); } .eqrow img { width: 24px; height: 24px; image-rendering: pixelated; } .eqrow span.sl { width: 44px; color: #8d9bc4; font-size: 11px; }
+#shophead button.tabon { background: rgba(110, 130, 220, .9); }

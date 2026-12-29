@@ -20,8 +20,10 @@
     if (k === 't') { talkNearest(); return; }
     if (k === 'tab') { e.preventDefault(); g.tab(); }
     else if (k === 'f') g.engage();
-    else if (k === 'escape') { if (menuOpen()) toggleMenu(false); else { g.p.engaged = false; g.p.dest = null; } }
+    else if (k === 'escape') { if (invOpen()) toggleInv(false); else if (menuOpen()) toggleMenu(false); else { g.p.engaged = false; g.p.dest = null; } }
     else if (k === 'c') toggleMenu();
+    else if (k === 'i') toggleInv();
+    else if (k === 'e') gatherNow();
     else if (k === 'h') g.useTonic();
     else if (k === 'm') { Snd.start(); $('mutebtn').textContent = Snd.toggleMute() ? 'Unmute (M)' : 'Mute (M)'; }
     else if (k === ' ') { e.preventDefault(); wsBest(); }
@@ -49,6 +51,7 @@
     var m = md; md = null; if (!m || m.drag || m.b !== 0 || e.target !== cv) return;
     var c = cpos(e), h = R3.pick(c.x, c.y);
     if (h.npc) { goTalk(h.npc); return; }
+    if (h.gather) { g.p.dest = { x: h.gather.x, y: h.gather.y + 8 }; return; }
     if (h.mon) g.setTarget(h.mon);
     else if (h.ground) { var x = Math.max(12, Math.min(g.Z.W - 12, h.ground.x * S)), y = Math.max(40, Math.min(g.Z.H - 12, h.ground.z * S)); g.p.dest = { x: x, y: y }; R3.mark(x / S, y / S); }
   });
@@ -132,7 +135,7 @@
   $('skilllist').addEventListener('mouseleave', hideTip);
 
   /* ---------- town: dialog, shops, zone changes ---------- */
-  var talk = null, pendingTalk = null, shopId = null;
+  var talk = null, pendingTalk = null, shopId = null, shopTab = 'buy';
   function inDialog() { return !!talk || !!shopId; }
   function zoneIn(name) {
     var f = $('fade'), z = $('zonename'); f.style.transition = 'none'; f.style.opacity = 1; closeTalk(); closeShop(); pendingTalk = null; hideTip();
@@ -157,19 +160,22 @@
   function goTalk(n) { if (Math.hypot(g.p.x - n.x, g.p.y - n.y) < 64) { openTalk(n); return; } g.p.dest = { x: n.x, y: n.y + 34 }; R3.mark(n.x / S, (n.y + 34) / S); pendingTalk = n; }
   function talkNearest() { var best = null, bd = 90; g.npcs.forEach(function (n) { var d = Math.hypot(g.p.x - n.x, g.p.y - n.y); if (d < bd) { bd = d; best = n; } }); if (best) openTalk(best); }
   function itemTip(id) {
-    var it = ED.items[id]; if (it.learn) return skillTip(ED.abil[it.learn] ? 'abil' : 'ws', it.learn);
-    var lines = ['dmg', 'def', 'atk', 'hp', 'mp'].filter(function (k) { return it[k]; }).map(function (k) { return row({ dmg: 'Weapon damage', def: 'Defense', atk: 'Attack', hp: 'Max HP', mp: 'Max MP' }[k], '+' + it[k]); }).join('');
-    return '<div class="tt-h"><b>' + it.n + '</b><span>' + (it.slot ? it.slot : 'Item') + '</span></div><div class="tt-b">' + (it.d || (it.slot ? 'Equip it to raise your stats. A better piece replaces the old one.' : '')) + '</div>' + lines;
+    var it = ED.items[id], sell = row('Sell value', it.key ? 'Cannot be sold' : it.sell + ' Embers');
+    if (it.learn) return skillTip(ED.abil[it.learn] ? 'abil' : 'ws', it.learn) + sell;
+    var lines = ['dmg', 'def', 'atk', 'hp', 'mp'].filter(function (k) { return it[k] && it.slot; }).map(function (k) { return row({ dmg: 'Weapon damage', def: 'Defense', atk: 'Attack', hp: 'Max HP', mp: 'Max MP' }[k], '+' + it[k]); }).join('');
+    return '<div class="tt-h"><b>' + it.n + '</b><span>' + (it.slot ? ED.slotNames[it.slot] : it.ty) + '</span></div><div class="tt-b">' + (it.d || (it.slot ? 'Equip it to raise your stats.' : '')) + '</div>' + lines + sell;
   }
-  function openShop(id) { shopId = id; g.p.dest = null; renderShop(); $('w-shop').style.display = 'flex'; }
+  function openShop(id) { shopId = id; shopTab = 'buy'; g.p.dest = null; renderShop(); $('w-shop').style.display = 'flex'; }
   function closeShop() { shopId = null; $('w-shop').style.display = 'none'; hideTip(); }
   function renderShop() {
     if (!shopId) return; var sh = ED.shops[shopId], ids = Object.keys(sh.items).sort(function (a, b) { return sh.items[a] - sh.items[b]; }), out = '';
-    $('shopname').textContent = sh.n; $('shophead').innerHTML = 'Your Embers: ' + COIN + g.sv.embers;
+    $('shopname').textContent = sh.n; $('shophead').innerHTML = '<button data-tab="buy"' + (shopTab === 'buy' ? ' class="tabon"' : '') + '>Buy</button> <button data-tab="sell"' + (shopTab === 'sell' ? ' class="tabon"' : '') + '>Sell</button> &nbsp; Your Embers: ' + COIN + g.sv.embers;
+    if (shopTab === 'sell') { g.invIds().forEach(function (id) { var it = ED.items[id], n = g.count(id); out += '<div class="shoprow" data-id="' + id + '"><span>' + ico(id, it).replace('<img', '<img style="width:20px;height:20px;vertical-align:middle;image-rendering:pixelated"') + ' ' + it.n + ' x' + n + '</span><span class="sp">' + COIN + it.sell + '</span><button data-sell="' + id + '">Sell 1</button></div>'; }); $('shoplist').innerHTML = out || '<div class="sub">Nothing to sell.</div>'; return; }
     ids.forEach(function (id) { var it = ED.items[id], pr = sh.items[id], why = g.cantBuy(id, pr); out += '<div class="shoprow" data-id="' + id + '"><span>' + it.n + (why && why !== 'Not enough Embers' ? ' <span class="why">' + why + '</span>' : '') + '</span><span class="sp">' + COIN + pr + '</span><button data-id="' + id + '" data-p="' + pr + '"' + (why ? ' disabled' : '') + '>' + (why === 'Already known' ? 'Known' : why === 'No better than yours' ? 'Owned' : 'Buy') + '</button></div>'; });
     var sc = $('shoplist').scrollTop; $('shoplist').innerHTML = out; $('shoplist').scrollTop = sc;
   }
-  $('shoplist').addEventListener('click', function (e) { var id = e.target.dataset && e.target.dataset.id; if (id && e.target.tagName === 'BUTTON') { if (g.buy(id, +e.target.dataset.p)) { Snd.play('learn'); } renderShop(); invSig = ''; skSig = ''; sig = ''; } });
+  $('shophead').addEventListener('click', function (e) { var t = e.target.dataset && e.target.dataset.tab; if (t) { shopTab = t; renderShop(); } });
+  $('shoplist').addEventListener('click', function (e) { var sid = e.target.dataset && e.target.dataset.sell; if (sid) { g.sellItem(sid, 1); Snd.play('click'); renderShop(); invSig = ''; return; } var id = e.target.dataset && e.target.dataset.id; if (id && e.target.tagName === 'BUTTON') { if (g.buy(id, +e.target.dataset.p)) { Snd.play('learn'); } renderShop(); invSig = ''; skSig = ''; sig = ''; } });
   $('shoplist').addEventListener('mousemove', function (e) { var r = e.target.closest ? e.target.closest('.shoprow') : null; if (!r) hideTip(); else showTip('shop:' + r.dataset.id, function () { return itemTip(r.dataset.id); }, e); });
   $('shoplist').addEventListener('mouseleave', hideTip); $('shopclose').onclick = closeShop;
 
@@ -177,7 +183,7 @@
   var jobOpts = Object.keys(ED.jobs).map(function (j) { return '<option value="' + j + '">' + ED.jobs[j].n + '</option>'; }).join('');
   $('mainsel').innerHTML = jobOpts; $('subsel').innerHTML = jobOpts;
   $('mainsel').value = g.sv.main; $('subsel').value = g.sv.sub;
-  $('jobbtn').onclick = function () { g.changeJob($('mainsel').value, $('subsel').value); };
+  $('jobbtn').onclick = function () { g.changeJob($('mainsel').value, $('subsel').value); $('mainsel').value = g.sv.main; $('subsel').value = g.sv.sub; sig = ''; skSig = ''; invSig = ''; };
   ED.trusts.forEach(function (t) {
     var b = document.createElement('button'); b.textContent = t.n.split(' ')[0] + ' - ' + ED.jobName(t.job);  b.dataset.id = t.id; bindTip(b, 't:' + t.id, function () { return trustTip(t.id); });
     b.onclick = function () { g.summon(t.id); }; $('trusts').appendChild(b);
@@ -207,19 +213,46 @@
     return '<div class="bar xp" title="' + (max ? 'Max level' : 'Experience ' + j.xp + ' / ' + need) + '"><i style="width:' + (max ? 100 : Math.min(100, j.xp / need * 100)) + '%"></i></div><div class="xpt">' + (max ? 'XP: MAX LEVEL' : 'XP ' + j.xp + ' / ' + need + '  to level ' + (j.lv + 1)) + '</div>';
   }
   var COIN = '<svg width="13" height="13" viewBox="0 0 12 12"><circle cx="6" cy="6" r="5.5" fill="#ffb040" stroke="#a83008"/><path d="M6 2.2c.8 1.3 2.2 2 2.2 3.6A2.2 2.2 0 0 1 6 8.2 2.2 2.2 0 0 1 3.8 5.8C3.8 5 4.3 4.5 4.7 4 4.9 4.8 5.4 5 5.6 5 5.4 4 5.5 3.2 6 2.2z" fill="#fff0a0"/></svg>';
-  var invSig = '';
+  /* ---------- inventory window: bag grid, key items, equipment ---------- */
+  var invSig = '', invTab = 'items', invSel = null;
+  function invOpen() { return $('w-inv').style.display !== 'none'; }
+  function toggleInv(show) { var on = show === undefined ? !invOpen() : show; $('w-inv').style.display = on ? 'block' : 'none'; invSig = ''; if (on) renderInv(); else hideTip(); }
+  function ico(id, it) { return '<img src="' + SP.icon(id, it) + '">'; }
   function renderInv() {
-    var sig = JSON.stringify(g.sv.inv) + g.sv.tonics + g.sv.main + g.sv.sub + Object.keys(g.sv.known).length; if (sig === invSig) return; invSig = sig; var out = '';
-    var ids = ['tonic'].concat(Object.keys(g.sv.inv)); ids.forEach(function (id) { var it = ED.items[id], n = g.count(id); if (!it || n < 1) return; out += '<div class="inv"><span>' + it.n + ' x' + n + '</span><button data-id="' + id + '">' + (it.learn ? 'Read' : 'Use') + '</button></div>'; });
-    $('invlist').innerHTML = out || '<span class="sub">Nothing yet.</span>';
+    var sig = JSON.stringify([g.sv.inv, g.sv.keys, g.sv.gear, invTab, invSel, g.main().lv, g.p.mhp, g.p.atk | 0, g.p.def | 0]); if (sig === invSig) return; invSig = sig;
+    var ids = invTab === 'keys' ? Object.keys(g.sv.keys).filter(function (k) { return g.sv.keys[k] > 0 && ED.items[k]; }) : g.invIds(), out = '', i;
+    for (i = 0; i < ED.bagSize; i++) { var id = ids[i]; if (id && invTab === 'items' || id && invTab === 'keys') { var n = g.count(id); out += '<div class="cell' + (id === invSel ? ' sel' : '') + '" data-id="' + id + '">' + ico(id, ED.items[id]) + '<i>' + (n > 1 ? n : '') + '</i></div>'; } else out += '<div class="cell"></div>'; }
+    $('invgrid').innerHTML = out; $('invcap').textContent = 'Bag ' + g.slotsUsed() + '/' + ED.bagSize; $('tab-items').className = invTab === 'items' ? 'on' : ''; $('tab-keys').className = invTab === 'keys' ? 'on' : '';
+    var d = '', it = invSel && ED.items[invSel];
+    if (it && g.count(invSel) > 0) { var btns = ''; if (it.slot) btns += '<button data-act="equip">Equip</button>'; else if (it.use || it.learn || it.keyUse) btns += '<button data-act="use">' + (it.learn ? 'Read' : 'Use') + '</button>'; if (!it.key) btns += '<button data-act="drop">Drop</button>'; d = '<b>' + it.n + '</b> <span class="sub">' + it.ty + '</span><div class="sub">' + (it.d || (it.learn ? 'Read it to learn ' + (ED.abil[it.learn] || ED.ws[it.learn]).n + '.' : it.slot ? 'Equipment.' : '')) + '</div><div class="sub">' + (it.key ? 'Key item: cannot be dropped or sold.' : 'Sells for ' + it.sell + ' Embers.') + '</div><div class="btns">' + btns + '</div>'; }
+    else d = '<span class="sub">' + (invTab === 'keys' ? 'Key items are quest items. They cannot be dropped or sold.' : 'Click an item. Double-click to use or equip it.') + '</span>';
+    $('invdetail').innerHTML = d; var eq = '';
+    ED.slots.forEach(function (sl) { var e = g.sv.gear[sl]; eq += '<div class="eqrow" data-slot="' + sl + '"' + (e ? ' data-id="' + e + '"' : '') + '><span class="sl">' + ED.slotNames[sl] + '</span>' + (e ? ico(e, ED.items[e]) + '<span>' + ED.items[e].n + '</span>' : '<span class="sub">-</span>') + '</div>'; });
+    $('equip').innerHTML = eq; $('equipstats').textContent = 'HP ' + g.p.mhp + '  MP ' + g.p.mmp + '  Attack ' + Math.round(g.p.atk + g.p.wdmg) + '  Defense ' + Math.round(g.p.def);
   }
-  $('invlist').addEventListener('click', function (e) { var id = e.target.dataset && e.target.dataset.id; if (id) { g.useItem(id); invSig = ''; skSig = ''; sig = ''; } });
+  function invDo(act) {
+    var id = invSel; if (!id) return; if (act === 'equip') g.equip(id); else if (act === 'use') { g.useItem(id); sig = ''; skSig = ''; } else if (act === 'drop') { g.dropItem(id); invSel = null; }
+    invSig = ''; sig = ''; renderInv();
+  }
+  $('invgrid').addEventListener('click', function (e) { var c = e.target.closest ? e.target.closest('.cell') : null; if (c && c.dataset.id) { invSel = c.dataset.id; invSig = ''; renderInv(); Snd.play('click'); } });
+  $('invgrid').addEventListener('dblclick', function (e) { var c = e.target.closest ? e.target.closest('.cell') : null; if (c && c.dataset.id) { invSel = c.dataset.id; var it = ED.items[invSel]; invDo(it.slot ? 'equip' : 'use'); } });
+  $('invgrid').addEventListener('mousemove', function (e) { var c = e.target.closest ? e.target.closest('.cell') : null; if (!c || !c.dataset.id) hideTip(); else showTip('inv:' + c.dataset.id, function () { return itemTip(c.dataset.id); }, e); });
+  $('invgrid').addEventListener('mouseleave', hideTip);
+  $('invdetail').addEventListener('click', function (e) { var a = e.target.dataset && e.target.dataset.act; if (a) invDo(a); });
+  $('equip').addEventListener('click', function (e) { var r = e.target.closest ? e.target.closest('.eqrow') : null; if (r && r.dataset.id) { g.unequip(r.dataset.slot); invSig = ''; renderInv(); } });
+  $('equip').addEventListener('mousemove', function (e) { var r = e.target.closest ? e.target.closest('.eqrow') : null; if (!r || !r.dataset.id) hideTip(); else showTip('eq:' + r.dataset.id, function () { return itemTip(r.dataset.id); }, e); });
+  $('equip').addEventListener('mouseleave', hideTip);
+  $('tab-items').onclick = function () { invTab = 'items'; invSig = ''; renderInv(); }; $('tab-keys').onclick = function () { invTab = 'keys'; invSig = ''; renderInv(); };
+  $('invsort').onclick = function () { g.sortBag(); invSig = ''; renderInv(); }; $('invclose').onclick = function () { toggleInv(false); }; $('invbtn').onclick = function () { toggleInv(); };
+  /* gathering: glowing spots, press E or click */
+  function gatherNow() { var sp = g.gatherNear(); if (sp) { g.gather(sp); Snd.play('learn'); } }
+
   function updatePanels() {
-    buildHotbar(); $('wallet').innerHTML = COIN + g.sv.embers + ' Embers'; if (shopId) $('shophead').innerHTML = 'Your Embers: ' + COIN + g.sv.embers; if (talk && Math.hypot(g.p.x - talk.n.x, g.p.y - talk.n.y) > 140) closeTalk(); if (shopId && Math.hypot(g.p.x - g.npcs.filter(function (n) { return n.npc.shop === shopId; })[0].x, g.p.y - g.npcs.filter(function (n) { return n.npc.shop === shopId; })[0].y) > 160) closeShop(); if (menuOpen()) { renderSkillList(); renderInv(); }
+    buildHotbar(); $('wallet').innerHTML = COIN + g.sv.embers + ' Embers'; if (shopId) $('shophead').innerHTML = 'Your Embers: ' + COIN + g.sv.embers; if (talk && Math.hypot(g.p.x - talk.n.x, g.p.y - talk.n.y) > 140) closeTalk(); if (shopId && Math.hypot(g.p.x - g.npcs.filter(function (n) { return n.npc.shop === shopId; })[0].x, g.p.y - g.npcs.filter(function (n) { return n.npc.shop === shopId; })[0].y) > 160) closeShop(); if (menuOpen()) renderSkillList(); if (invOpen()) renderInv();
     var html = '';
     g.party().forEach(function (e) {
       var hp = smooth(e.id, 'hp', e.hp), mp = smooth(e.id, 'mp', e.mp), eng = e.isPlayer ? e.engaged : !!e.tgtv;
-      var sp = e.isPlayer ? ED.jobs[g.sv.main].n.split(' ').map(function (w) { return w[0]; }).join('') + g.main().lv + '/' + g.sv.sub + g.subLv() : (e.job || '') + ' ' + e.lvl;
+      var sp = e.isPlayer ? g.sv.main + g.main().lv + '/' + g.sv.sub + g.subLv() : (e.job || '') + ' ' + e.lvl;
       html += '<div class="pm' + (eng ? ' eng' : '') + '" data-tid="' + (e.tid || '') + '"><div class="nm"><span>' + (e.isPlayer ? 'You ' : e.name + ' ') + '<span class="sub">' + sp + '</span>' + (eng ? ' <span class="engtag">&#9876; Engaged</span>' : '') + '</span><span>' + Math.ceil(e.hp) + '/' + e.mhp + '</span></div>' + bar('hp', hp / e.mhp * 100) + (e.mmp ? bar('mp', mp / e.mmp * 100) : '') + bar('tp', e.tp / 30) + (e.isPlayer ? xpRow() : '') + '</div>';
     });
     $('party').innerHTML = html;
@@ -230,8 +263,8 @@
     var tids = g.trusts.map(function (x) { return x.tid; });
     [].forEach.call($('trusts').children, function (b) { b.className = tids.indexOf(b.dataset.id) >= 0 ? 'on' : ''; });
     var camp = g.inCamp(); $('campstate').textContent = camp ? '(in town: you can change)' : '(only inside the town)'; $('jobbtn').disabled = !camp;
-    var j = g.sv.jobs; $('joblv').textContent = Object.keys(j).map(function (k) { return ED.jobs[k].n + ' ' + j[k].lv + (j[k].lv < ED.maxLv ? ' (' + j[k].xp + '/' + ED.xpNeed(j[k].lv) + ')' : ' MAX'); }).join(' | ');
-    var gr = g.sv.gear; $('gear').textContent = 'Gear: ' + (['weapon', 'body', 'charm', 'ring'].map(function (s) { return gr[s] ? ED.items[gr[s]].n : '-'; }).join(', ')) + ' | Tonics: ' + g.sv.tonics + ' | Orrath defeated: ' + g.sv.bossKills;
+    var j = g.sv.jobs; if (menuOpen()) $('joblv').innerHTML = Object.keys(j).map(function (k) { return '<div class="tt-l"><span>' + (k === g.sv.main ? '&#9654; ' : k === g.sv.sub ? '&#9655; ' : '') + ED.jobs[k].n + (k === g.sv.main ? ' (main)' : k === g.sv.sub ? ' (sub, Lv ' + g.subLv() + ' now)' : '') + '</span><b>Lv ' + j[k].lv + (j[k].lv < ED.maxLv ? ' &nbsp; XP ' + j[k].xp + '/' + ED.xpNeed(j[k].lv) : ' MAX') + '</b></div>'; }).join('');
+    var gr = g.sv.gear; $('gear').textContent = 'Gear: ' + (['weapon', 'body', 'charm', 'ring'].map(function (s) { return gr[s] ? ED.items[gr[s]].n : '-'; }).join(', ')) + ' | Tonics: ' + g.count('tonic') + ' | Orrath defeated: ' + g.sv.bossKills;
     hot.forEach(function (h) { var c = h.st(); h.el.classList.toggle('off', !c.ready); h.el.classList.toggle('ready', !!c.ready); h.el.classList.toggle('nomp', !!c.short); h.el.classList.toggle('tpb', !!c.tp); h.bar.style.width = Math.round(c.f * 100) + '%'; h.num.textContent = c.short && c.ready ? 'no MP' : c.txt; });
   }
   function enmity(m) {
@@ -294,6 +327,7 @@
     g.mons.forEach(function (m) { if (!m.dead && Math.hypot(m.x - g.p.x, m.y - g.p.y) < 900) label(m); });
     ox.textAlign = 'center'; ox.shadowColor = '#000'; ox.shadowBlur = 3; ox.font = '11px sans-serif';
     g.npcs.forEach(function (n) { var d = Math.hypot(n.x - g.p.x, n.y - g.p.y); if (d > 280) return; var o = R3.project(n.x / S, 62 / S, n.y / S); ox.fillStyle = '#9fe8a0'; ox.fillText(n.name, o.x, o.y); if (g.questMarker) { var mk = g.questMarker(n); if (mk) { ox.font = 'bold 26px sans-serif'; ox.fillStyle = mk === '!' ? '#ffe040' : '#7fd0ff'; ox.strokeStyle = '#000'; ox.lineWidth = 4; var by = o.y - 16 - Math.abs(Math.sin(g.t * 4)) * 5; ox.strokeText(mk, o.x, by); ox.fillText(mk, o.x, by); ox.font = '11px sans-serif'; } } });
+    var gsp = g.gatherNear(); if (gsp) { ox.font = 'bold 14px sans-serif'; ox.fillStyle = '#fff0a0'; ox.strokeStyle = '#000'; ox.lineWidth = 4; var gt = 'Press E: gather ' + (gsp.label || ED.items[gsp.item].n); ox.strokeText(gt, VW / 2, VH - 190); ox.fillText(gt, VW / 2, VH - 190); ox.font = '11px sans-serif'; }
     (g.Z.buildings || []).forEach(function (b) { var d = Math.hypot(b.x + b.w / 2 - g.p.x, b.y - g.p.y); if (d > 420) return; var o = R3.project((b.x + b.w / 2) / S, (b.h + 10) / S, b.y / S); ox.fillStyle = '#ffe8b0'; ox.fillText(b.name, o.x, o.y); });
     ox.shadowBlur = 0; ox.textAlign = 'left'; g.trusts.forEach(label); label(g.p);
     ox.textAlign = 'center'; ox.shadowColor = '#000'; ox.shadowBlur = 4;
@@ -318,7 +352,7 @@
       if (keys.q) R3.rotate(-1.8 * dt); if (keys.e) R3.rotate(1.8 * dt);
       g.step(dt, { dx: Math.cos(yw) * kx - Math.sin(yw) * ky, dy: -Math.sin(yw) * kx - Math.cos(yw) * ky });
       if (at) autotest();
-      if (shot === 'party' || shot === 'levelup' || shot === 'provoke' || shot === 'tip' || shot === 'town' || shot === 'shop') shotScript2(); else if (shot) shotScript();
+      if (shot === 'party' || shot === 'levelup' || shot === 'provoke' || shot === 'tip' || shot === 'town' || shot === 'shop' || shot === 'inv') shotScript2(); else if (shot) shotScript();
     }
     stepT -= dt; if (Math.hypot(g.p.x - lastX, g.p.y - lastY) > 0.5) { if (stepT <= 0) { Snd.play('step'); stepT = 0.38; } } lastX = g.p.x; lastY = g.p.y;
     handleEvents(); R3.frame(dt, frozen, !render);
@@ -341,7 +375,7 @@
   /* ?shot=party|levelup : party spread around a monster, or a level-up mid-effect */
   function shotScript2() {
     var p = g.p; shotN++;
-    if (shot === 'town' || shot === 'shop') { if (shotN === 1) { p.x = 700; p.y = 650; g.sv.embers = 640; if (shot === 'shop') { g.p.x = 480; g.p.y = 400; } R3.setZone(); } if (shotN === 6 && shot === 'shop') openShop('magic'); if (shotN === 40) { frozen = true; document.title = 'SHOT READY'; } return; }
+    if (shot === 'town' || shot === 'shop' || shot === 'inv') { if (shotN === 1 && shot === 'inv') { g.learnAll(); ['hare_pelt', 'hare_pelt', 'hare_pelt', 'gnasher_fang', 'sun_petal', 'sun_petal', 'ember_shard', 'ether', 'hot_pie', 'iron_sword', 'chain_vest', 'scroll_fire2', 'manual_berserk', 'leather_cap', 'bronze_shield'].forEach(function (i) { g.addItem(i); }); g.equip('iron_sword', true); g.equip('chain_vest', true); g.addItem('ward_stone'); } if (shotN === 6 && shot === 'inv') toggleInv(true); if (shotN === 1) { p.x = 700; p.y = 650; g.sv.embers = 640; if (shot === 'shop') { g.p.x = 480; g.p.y = 400; } R3.setZone(); } if (shotN === 6 && shot === 'shop') openShop('magic'); if (shotN === 40) { frozen = true; document.title = 'SHOT READY'; } return; }
     if (shotN === 1) {
       if (g.zoneId !== 'ashfield') g.setZone('ashfield'); g.learnAll(); var m = g.mons.filter(function (x) { return x.kind === 'gnasher'; })[0], j = g.sv.jobs.WAR; g.sv.main = 'WAR'; g.sv.sub = 'WHM'; j.lv = 5; j.xp = shot === 'levelup' ? ED.xpNeed(5) - 1 : 120; g.recalc(true);
       m.hate = {}; m.hp = m.mhp; p.x = m.x - 70; p.y = m.y + 40; g.setTarget(m); R3.snap(); g.trusts = []; g.unlockAll(); g.summon('tank', true); g.summon('healer', true); g.summon('ranger', true);

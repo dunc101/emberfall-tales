@@ -88,6 +88,20 @@ var P4 = ['tank', 'healer', 'mage', 'ranger'], solo = 0, wins3 = {};
   assert(old.known.berserk && old.known.skull && old.embers >= 200 && old.tr.tank, 'old saves keep what they could use');
   console.log('currency test OK');
 })();
+/* changing jobs changes the whole kit, levels are per job */
+(function () {
+  var C3 = require('./core.js'), g = new C3.Game(null); g.log = function () { }; g.learnAll(); g.sv.jobs.WAR.lv = 10; g.sv.jobs.WHM.lv = 1; g.sv.jobs.THF.lv = 4; g.recalc(true);
+  assert(g.availAbils().indexOf('provoke') >= 0 && g.availAbils().indexOf('berserk') >= 0, 'Warrior has Warrior skills');
+  assert(g.changeJob('WHM', 'THF'), 'job change in town works'); assert.strictEqual(g.main().lv, 1, 'White Mage starts at level 1 (its own level)'); assert.strictEqual(g.subLv(), Math.min(0, 4), 'sub level is half the main level, capped by the sub job level');
+  var a = g.availAbils(); assert(a.indexOf('provoke') < 0 && a.indexOf('berserk') < 0, 'no Warrior skills when White Mage main without a Warrior sub'); assert(a.indexOf('cure') >= 0, 'White Mage skills are there'); assert.deepStrictEqual(g.availWS(), ['crack'], 'weapon skills follow the main job');
+  assert(g.changeJob('THF', 'THF'), 'main = sub picks another sub'); assert.notStrictEqual(g.sv.sub, 'THF');
+  g.sv.jobs.WHM.lv = 20; g.changeJob('WHM', 'WAR'); assert.strictEqual(g.subLv(), 10, 'sub level = half of main 20, capped by the Warrior level 10'); assert(g.availAbils().indexOf('provoke') >= 0, 'Warrior skills return as sub job skills');
+  /* the bag and equipment */
+  g.sv.embers = 0; g.addItem('iron_sword'); assert(g.equip('iron_sword'), 'equip'); assert.strictEqual(g.sv.gear.weapon, 'iron_sword'); assert(g.p.wdmg >= 6 + 4, 'weapon damage counts'); assert(g.unequip('weapon') && g.count('iron_sword') === 1, 'unequip returns it to the bag');
+  assert(g.sellItem('iron_sword', 1) && g.sv.embers > 0, 'selling pays Embers'); g.addItem('ward_stone'); assert(!g.dropItem('ward_stone') && g.count('ward_stone') === 1, 'key items cannot be dropped'); assert(!g.sellItem('ward_stone', 1), 'key items cannot be sold');
+  for (var i = 0; i < 40; i++) g.sv.inv['junk' + i] = 1, C3.ED.items['junk' + i] = { n: 'Junk', ty: 'Item', sell: 1 }; assert(!g.addItem('hare_pelt'), 'a full bag refuses new items');
+  console.log('jobs and bag test OK');
+})();
 console.log('bodies closer than 60% of their radii: ' + deep + ' of ' + total + ' checks');
 var assert = require('assert');
 assert(deep / total < 0.01, 'too much overlap');

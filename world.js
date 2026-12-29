@@ -69,6 +69,7 @@
     paths: [ASH_PATH, ks([[420, 400], [430, 270], [440, 190]]), ks([[700, 400], [690, 560], [650, 700]]), ks([[900, 520], [940, 300], [920, 240]])],
     pond: ED.pond, scorch: { x: 1330 * K, y: 450 * K, rx: 175 * K, ry: 215 * K },
     mobs: [{ kind: 'hare', spots: ED.spots.hare }, { kind: 'gnasher', spots: ED.spots.gnasher }, { kind: 'boss', spots: ED.spots.boss }],
+    gather: [{ id: 'ash_petal1', x: Math.round(300 * K), y: Math.round(260 * K), item: 'sun_petal', n: [1, 2], respawn: 90, label: 'Sunpetal patch' }, { id: 'ash_petal2', x: Math.round(560 * K), y: Math.round(780 * K), item: 'sun_petal', n: [1, 2], respawn: 90, label: 'Sunpetal patch' }, { id: 'ash_petal3', x: Math.round(820 * K), y: Math.round(180 * K), item: 'sun_petal', n: [1, 2], respawn: 90, label: 'Sunpetal patch' }],
     lines: [{ x: 0, y: 600, w: 40, h: 150, to: 'town', sx: 700, sy: 905, label: 'West Road: Emberfall' }], solids: []
   };
   ED.startZone = 'town';

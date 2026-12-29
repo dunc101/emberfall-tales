@@ -15,6 +15,9 @@
   <div class="win" id="w-log"><div class="wt">Battle Log <span class="wb"><button id="logsm" title="Smaller">&minus;</button><button id="logbg" title="Bigger">+</button></span></div><div id="log"></div></div>
   <div class="win" id="w-hot"><div class="wt">Skills</div><div class="wrow"><button id="engbtn" class="eng">Engage (F)</button><div id="hotbar"></div></div></div>
   <div class="win" id="w-party"><div class="wt">Party</div><div id="party"></div><div id="wallet"></div><div id="trusts"></div></div>
+  <div class="win" id="w-inv" style="display:none"><div class="wt">Inventory <span class="wb"><button id="invclose" title="Close">x</button></span></div>
+    <div class="invwrap"><div class="invleft"><div class="invtabs"><button id="tab-items" class="on">Items</button><button id="tab-keys">Key Items</button> <span id="invcap"></span> <button id="invsort">Sort</button></div><div id="invgrid"></div><div id="invdetail"></div></div>
+    <div class="invright"><b>Equipment</b><div id="equip"></div><div class="sub" id="equipstats"></div></div></div></div>
   <div class="win" id="w-talk" style="display:none"><div id="talkname"></div><div id="talktext"></div><div id="talkchoices"></div><div id="talkhint">&#9660; Enter or click</div></div>
   <div class="win" id="w-shop" style="display:none"><div class="wt"><span id="shopname">Shop</span> <span class="wb"><button id="shopclose" title="Close">x</button></span></div><div id="shophead"></div><div id="shoplist"></div></div>
   <div id="zonename"></div>
@@ -24,7 +27,7 @@
     <div class="mrow"><b>Jobs</b> <span id="campstate" class="sub"></span>
       <div><label>Main <select id="mainsel"></select></label> <label>Sub <select id="subsel"></select></label> <button id="jobbtn">Set</button></div>
       <div class="sub" id="joblv"></div></div>
-    <div class="mrow"><b>Items</b> <span class="sub">(scrolls and manuals teach skills)</span><div id="invlist"></div></div>
+    <div class="mrow"><button id="invbtn">Inventory (I)</button> <button id="questbtn" style="display:none">Quests (J)</button></div>
     <div class="mrow"><b>Skills</b> <span class="sub">(hover for details)</span><div id="skilllist"></div></div>
     <div class="mrow"><b>Gear</b><div class="sub" id="gear"></div></div>
     <div class="mrow"><b>Sound</b> <button id="mutebtn">Mute (M)</button>
@@ -39,6 +42,7 @@
 <script src="world.js"></script>
 <script src="core.js"></script>
 <script src="town.js"></script>
+<script src="items.js"></script>
 <script src="assets/manifest.js"></script>
 <script src="sprites.js"></script>
 <script src="render2d.js"></script>
