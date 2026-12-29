@@ -60,7 +60,7 @@
         npc('lio', 'Lio', 'villager_f', 560, 600, 'flavor', ['I am not lost! I am exploring.', 'Did you see the fountain? A coin from the old days lies at the bottom.'], { route: [[560, 600], [560, 480], [840, 480], [840, 600]] }),
         npc('bram', 'Old Bram', 'elder', 900, 620, 'flavor', ['Used to be a guard. Now I guard the benches.', 'Ashfield Plains is easy. Whisperwood is not. Mind the webs.'], { route: [[900, 620], [900, 700], [700, 700], [700, 640]] }),
         npc('tobin', 'Guard Tobin', 'tank', 640, 892, 'flavor', ['South gate leads to Ashfield Plains. Hares and gnashers, mostly. Do not wander too far.']),
-        npc('edda', 'Guard Edda', 'tank', 760, 112, 'flavor', ['The north gate is sealed for now. The road is not safe yet.'])
+        npc('edda', 'Guard Edda', 'tank', 760, 112, 'flavor', ['The north gate opens once the ward in Ashfield is lit. Ask the Elder.'])
       ]
     }
   };
@@ -76,7 +76,7 @@
     lines: [{ x: 0, y: 600, w: 40, h: 150, to: 'town', sx: 700, sy: 905, label: 'West Road: Emberfall' }], solids: []
   };
   /* the north gate of the town opens once the Light the Ward quest is done */
-  ED.zones.town.lines.push({ x: 640, y: 0, w: 120, h: 38, to: 'whisper', sx: 1000, sy: 1215, req: 'M2', block: 'The north gate is sealed. Elder Maren says the road is not safe until the ward is lit.', label: 'North Gate: Whisperwood Forest' });
+  ED.zones.town.lines.push({ x: 640, y: 0, w: 120, h: 38, to: 'whisper', sx: 1000, sy: 1215, req: 'M2', block: 'The north gate is sealed until the Ashfield ward is lit. Ask Elder Maren for the quest Light the Ward (press J for your quests).', label: 'North Gate: Whisperwood Forest' });
   ED.zones.whisper = {
     id: 'whisper', name: 'Whisperwood Forest', biome: 'forest', W: 2000, H: 1300, lvRange: [5, 10], music: 'field', start: { x: 1000, y: 1215 },
     paths: [[[1000, 1295], [990, 1140], [900, 980], [980, 820], [1150, 700], [1320, 640], [1520, 620], [1720, 610], [1995, 620]], [[900, 980], [640, 940], [420, 820]], [[1150, 700], [1180, 480], [1100, 280]]],

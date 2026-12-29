@@ -97,7 +97,7 @@ var P4 = ['tank', 'healer', 'mage', 'ranger'], solo = 0, wins3 = {};
   assert(g.changeJob('THF', 'THF'), 'main = sub picks another sub'); assert.notStrictEqual(g.sv.sub, 'THF');
   g.sv.jobs.WHM.lv = 20; g.changeJob('WHM', 'WAR'); assert.strictEqual(g.subLv(), 10, 'sub level = half of main 20, capped by the Warrior level 10'); assert(g.availAbils().indexOf('provoke') >= 0, 'Warrior skills return as sub job skills');
   /* the bag and equipment */
-  g.sv.embers = 0; g.addItem('iron_sword'); assert(g.equip('iron_sword'), 'equip'); assert.strictEqual(g.sv.gear.weapon, 'iron_sword'); assert(g.p.wdmg >= 6 + 4, 'weapon damage counts'); assert(g.unequip('weapon') && g.count('iron_sword') === 1, 'unequip returns it to the bag');
+  assert(g.changeJob('WAR', 'WHM'), 'back to Warrior'); g.sv.embers = 0; g.addItem('iron_sword'); assert(g.equip('iron_sword'), 'equip'); assert.strictEqual(g.sv.gear.weapon, 'iron_sword'); assert(g.p.wdmg >= 14, 'weapon damage counts'); assert(g.unequip('weapon') && g.count('iron_sword') === 1, 'unequip returns it to the bag');
   assert(g.sellItem('iron_sword', 1) && g.sv.embers > 0, 'selling pays Embers'); g.addItem('ward_stone'); assert(!g.dropItem('ward_stone') && g.count('ward_stone') === 1, 'key items cannot be dropped'); assert(!g.sellItem('ward_stone', 1), 'key items cannot be sold');
   for (var i = 0; i < 40; i++) g.sv.inv['junk' + i] = 1, C3.ED.items['junk' + i] = { n: 'Junk', ty: 'Item', sell: 1 }; assert(!g.addItem('hare_pelt'), 'a full bag refuses new items');
   console.log('jobs and bag test OK');
@@ -122,9 +122,58 @@ var P4 = ['tank', 'healer', 'mage', 'ranger'], solo = 0, wins3 = {};
   g.setZone('scorch'); assert(g.mons.some(function (m) { return m.kind === 'boss'; }), 'the boss lives in Scorched Pass');
   Object.keys(E.quests).forEach(function (id) { var q = E.quests[id]; assert(q.steps.length && q.rw && q.offer, id + ' is complete'); q.steps.forEach(function (st) { if (st.kind) assert(E.mons[st.kind], id + ': unknown monster ' + st.kind); if (st.item) assert(E.items[st.item], id + ': unknown item ' + st.item); }); Object.keys(q.rw.items || {}).forEach(function (k) { assert(E.items[k], id + ': unknown reward ' + k); }); });
   assert(Object.keys(E.quests).length >= 12, 'at least 12 quests');
-  console.log('quest, zone and gate tests OK');
+  /* zone-line audit: every exit has a matching return, a walkable arrival tile, and a real walk into it changes zone (no bounce back) */
+  Object.keys(E.zones).forEach(function (zid) {
+    var Z0 = E.zones[zid];
+    Z0.lines.forEach(function (l) {
+      var to = E.zones[l.to]; assert(to, zid + ' exit points to a real zone: ' + l.to);
+      var back = to.lines.filter(function (b) { return b.to === zid; })[0]; assert(back, l.to + ' has a return exit to ' + zid);
+      assert(l.label, zid + ' exit has a label for the map');
+      function inLine(Zx, x, y) { return Zx.lines.some(function (q) { return x >= q.x - 12 && x <= q.x + q.w + 12 && y >= q.y - 12 && y <= q.y + q.h + 12; }); }
+      function walkable(Zx, x, y) { return x > 20 && y > 20 && x < Zx.W - 20 && y < Zx.H - 20 && !(Zx.solids || []).some(function (s) { return s.r !== undefined ? Math.hypot(x - s.cx, y - s.cy) < s.r + 10 : (x > s.x - 10 && x < s.x + s.w + 10 && y > s.y - 6 && y < s.y + s.h + 6); }) && !(Zx.pond && Math.hypot((x - Zx.pond.x) / Zx.pond.rx, (y - Zx.pond.y) / Zx.pond.ry) < 1.05); }
+      assert(walkable(to, l.sx, l.sy) && !inLine(to, l.sx, l.sy), zid + ' -> ' + l.to + ' arrival tile is walkable and off any exit');
+      /* walk in from 160px inside the zone, straight at the exit */
+      var cx = l.x + l.w / 2, cy = l.y + l.h / 2, mx = Z0.W / 2, my = Z0.H / 2, vx = cx < 60 ? 1 : cx > Z0.W - 60 ? -1 : 0, vy = cy < 60 ? 1 : cy > Z0.H - 60 ? -1 : 0;
+      g.sv.quests.M2 = { done: 1 }; g.sv.quests.M3 = { done: 1 }; g.setZone(zid); g.p.x = cx + vx * 160; g.p.y = cy + vy * 160; g.p.dest = null; g.lineCd = 0; assert(walkable(Z0, g.p.x, g.p.y), zid + ' -> ' + l.to + ': start tile is walkable');
+      for (var i = 0; i < 400 && g.zoneId === zid; i++) { g.p.dest = { x: cx, y: cy - vy * 0 }; g.step(0.05, { dx: 0, dy: 0 }); }
+      assert.strictEqual(g.zoneId, l.to, 'walking into the ' + l.label + ' exit changes the zone');
+      for (var j = 0; j < 80; j++) { g.p.dest = null; g.step(0.05, { dx: 0, dy: 0 }); }
+      assert.strictEqual(g.zoneId, l.to, 'no bounce back after arriving in ' + l.to);
+    });
+  });  console.log('quest, zone and gate tests OK');
 })();
-console.log('bodies closer than 60% of their radii: ' + deep + ' of ' + total + ' checks');
+/* equipment: stats that count in combat, job rules, sets, per-job gear, starter sets, old saves, quest reward lines */
+(function () {
+  var assert = require('assert'), C4 = require('./core.js'), E = C4.ED, real = Math.random;
+  function mkg() { var g = new C4.Game(null); g.log = function (m, t) { (g.out = g.out || []).push(m); }; g.persist = function () { }; g.learnAll(); return g; }
+  function avgSwing(g) { Math.random = function () { return 0.5; }; var m = g.newMon('hare', 0, 0, [3, 3]); m.hp = m.mhp = 1e6; m.def = 0; var h0 = m.hp; g.swing(g.p, m); Math.random = real; return h0 - m.hp; }
+  function taken(g) { Math.random = function () { return 0.5; }; var m = g.newMon('boss', 0, 0, [17, 17]); g.p.hp = g.p.mhp = 99999; g.monSwing(m, g.p); Math.random = real; return 99999 - g.p.hp; }
+  var g = mkg(); assert.deepStrictEqual(Object.keys(g.sv.gear).sort(), ['body', 'feet', 'hands', 'legs', 'weapon'], 'a new character starts with a starter set'); assert.strictEqual(g.sv.gear.weapon, 'bronze_sword');
+  g.sv.jobs.WAR.lv = 12; g.recalc(true); var w0 = g.sv.gear.weapon;
+  g.unequip('weapon'); var bare = avgSwing(g); g.equip(w0, true); var starter = avgSwing(g); g.addItem('steel_sword'); g.equip('steel_sword', true); var steel = avgSwing(g);
+  assert(starter > bare && steel > starter, 'a better sword raises auto-attack damage: ' + bare + ' < ' + starter + ' < ' + steel);
+  var before = taken(g); ['iron_helm', 'iron_plate', 'chain_greaves', 'iron_boots', 'iron_gauntlets'].forEach(function (i) { g.addItem(i); g.equip(i, true); }); var after = taken(g);
+  assert(after < before, 'armor lowers damage taken: ' + before + ' > ' + after);
+  var S = g.calcStats(g.sv.gear); assert(S.defense > 20 && g.setCounts(g.sv.gear).iron === 5, 'five Ironwarden pieces count as a set'); assert(Math.abs(g.p.hm - 1.06) < 1e-9, 'the 5-piece Ironwarden bonus adds enmity');
+  var d2 = (function () { var gg = mkg(); gg.sv.jobs.WAR.lv = 12; gg.recalc(true); var a = gg.calcStats(gg.sv.gear).defBase; ['iron_helm', 'iron_plate'].forEach(function (i) { gg.addItem(i); gg.equip(i, true); }); return gg.setCounts(gg.sv.gear).iron; })(); assert.strictEqual(d2, 2);
+  /* job rules and per-job gear */
+  assert(g.changeJob('WHM', 'WAR'), 'to White Mage'); assert(!g.equip('iron_plate') , 'a mage cannot wear plate'); assert.strictEqual(g.sv.gear.weapon, 'ash_staff', 'first time on a job gives its starter weapon'); assert.notStrictEqual(g.sv.gear.body, 'iron_plate');
+  g.addItem('sage_hat'); assert(!g.equip('sage_hat'), 'Lv 5 hat is too high for a Lv 1 White Mage'); g.sv.jobs.WHM.lv = 6; g.recalc(true); assert(g.equip('sage_hat'), 'a Lv 6 mage can wear it');
+  assert(g.changeJob('WAR', 'WHM'), 'back to Warrior'); assert.strictEqual(g.sv.gear.body, 'iron_plate', 'each job remembers its own gear'); assert.strictEqual(g.sv.gear.weapon, 'steel_sword');
+  g.sv.gear.head = 'sage_hat'; g.fixGear(); assert(!g.sv.gear.head && g.count('sage_hat') === 1, 'gear the job cannot wear goes back to the bag');
+  assert(g.lookSpec().body && g.lookSpec().body.p.indexOf('plate') >= 0 && g.lookSpec().weapon.p.indexOf('longsword') >= 0, 'worn gear changes the look');
+  /* haste, magic, cure */
+  g.changeJob('THF', 'WAR'); g.sv.jobs.THF.lv = 10; g.recalc(true); var d0 = g.p.delay; g.addItem('shade_dagger'); g.equip('shade_dagger', true); assert(g.p.delay < 1.9 && d0 === 2, 'haste shortens the delay');
+  g.changeJob('WHM', 'WAR'); g.sv.jobs.WHM.lv = 8; g.recalc(true); g.addItem('sage_pendant'); var c0 = g.p.curePct || 0; g.equip('sage_pendant', true); assert(g.p.curePct > c0, 'cure potency from gear');
+  /* old save: charm becomes neck, starter set added */
+  var old = C4.Game.migrate({ jobs: { WAR: { lv: 6, xp: 0 } }, main: 'WAR', sub: 'WHM', gear: { charm: 'silver_charm', body: 'pelt' }, inv: {}, v: 4, embers: 10 });
+  assert.strictEqual(old.gear.neck, 'silver_charm'); assert(!old.gear.charm && old.gear.weapon === 'bronze_sword' && old.gear.body === 'pelt' && old.v === 5, 'old saves get a starter set');
+  /* quest rewards show up in the log, with the Embers, XP and items */
+  var q = mkg(); q.sv.quests.M4 = { s: 0, n: 0 }; var e0 = q.sv.embers, x0 = q.sv.jobs.WAR.xp, lv0 = q.sv.jobs.WAR.lv; q.qComplete('M4'); var R = E.quests.M4.rw, txt = q.out.join('\n');
+  assert(/Quest complete: /.test(txt) && txt.indexOf('You obtain ' + R.embers + ' Embers.') >= 0 && /You gain \d+ experience points\./.test(txt), 'quest log lines'); assert.strictEqual(q.sv.embers, e0 + R.embers, 'Embers paid'); assert(q.sv.jobs.WAR.lv > lv0 || q.sv.jobs.WAR.xp > x0, 'XP paid');
+  Object.keys(R.items).forEach(function (k) { assert(q.count(k) + (q.sv.gear[E.items[k].slot] === k ? 1 : 0) >= 1 && txt.indexOf(E.items[k].n) >= 0, 'item reward ' + k); }); assert(q.questBanner && q.questBanner.rows.length >= 3, 'quest banner data');
+  console.log('equipment and quest reward tests OK');
+})();console.log('bodies closer than 60% of their radii: ' + deep + ' of ' + total + ' checks');
 var assert = require('assert');
 assert(deep / total < 0.01, 'too much overlap');
 assert(wins3['WAR+tank,healer,mage'] === 6, 'tank+healer+mage should beat the boss');

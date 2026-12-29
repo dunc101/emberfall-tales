@@ -55,9 +55,9 @@
     SP.load(function () { R3.setZone(); R3.ready = true; readyCb.forEach(function (f) { f(); }); });
   };
   R3.resize = function (w, h, sc) { W = w; H = h; SC = sc; if (ctx) { ctx.imageSmoothingEnabled = false; clampCam(); } };
-  R3.setZone = function () { curZ = g.Z; curId = g.zoneId; gfx = SP.gfx(curZ); scen = zscen[curId] || (zscen[curId] = buildScenery(curZ)); parts.length = 0; rings.length = 0; blobs.length = 0; projs.length = 0; pend.length = 0; ents = {}; cam.x = g.p.x - W / 2; cam.y = g.p.y - H / 2; clampCam(); };
+  R3.setZone = function () { curZ = g.Z; curId = g.zoneId; gfx = SP.gfx(curZ); scen = zscen[curId] || (zscen[curId] = buildScenery(curZ)); parts.length = 0; rings.length = 0; blobs.length = 0; projs.length = 0; pend.length = 0; ents = {}; if (g.p.arrive != null) vis(g.p).dir = g.p.arrive; cam.x = g.p.x - W / 2; cam.y = g.p.y - H / 2; clampCam(); };
   R3.whenReady = function (f) { if (R3.ready) f(); else readyCb.push(f); };
-  R3.snap = function () { cam.x = g.p.x - W / 2; cam.y = g.p.y - H / 2; clampCam(); };
+  R3.snap = function () { if (g.p.arrive != null) vis(g.p).dir = g.p.arrive; cam.x = g.p.x - W / 2; cam.y = g.p.y - H / 2; clampCam(); };
   R3.rotate = R3.tilt = R3.zoom = function () { }; R3.yaw = function () { return 0; };
   R3.headH = function (e) { return e.team !== 'm' ? 56 : (ED.mons[e.kind].hh || 40); };
   R3.mark = function (x, z) { marker = { x: x * S, y: z * S, t: 0 }; };
@@ -197,7 +197,7 @@
   function disc(cx, cy, rx, ry, col) { ctx.fillStyle = col; rx = Math.max(1, rx); ry = Math.max(1, ry); for (var y = -Math.floor(ry); y <= ry; y++) { var w = Math.round(rx * Math.sqrt(Math.max(0, 1 - y * y / (ry * ry)))); ctx.fillRect(Math.round(cx - w), Math.round(cy + y), w * 2 + 1, 1); } }
 
   /* ---------- entities ---------- */
-  function key(e) { return e.isPlayer ? g.sv.main : e.team === 'm' ? e.kind : e.team === 'n' ? e.spr : e.tid; }
+  function key(e) { return e.isPlayer ? SP.look(g.lookSpec()) : e.team === 'm' ? e.kind : e.team === 'n' ? e.spr : e.tid; }
   function dirOf(dx, dy) { return Math.abs(dy) > Math.abs(dx) ? (dy < 0 ? 0 : 2) : (dx < 0 ? 1 : 3); }
   function vis(e) { var o = ents[e.id]; if (!o) o = ents[e.id] = { e: e, dir: 2, hurt: 0, atk: 0, atkDur: 0.45, cast: 0, castDur: 0.45, rel: 0, face: null, lx: e.x, ly: e.y, ph: 0, mv: false, dead: 0, st: Math.random() * 3, born: (e.team === 'p' && !e.isPlayer && R3.ready) ? 0.6 : 0, mode: 'sheathed', mt: 0, lv: 0, lvTot: 1, pv: null, oflash: 0, ofc: null }; return o; }
   function stepEnt(o, dt) {
@@ -272,6 +272,8 @@
   function drawLines(Z, cx, cy) {
     (Z.lines || []).forEach(function (L) {
       var x = L.x - cx, y = L.y - cy, dirx = L.x < 60 ? -1 : (L.x + L.w > Z.W - 60 ? 1 : 0), diry = L.y < 60 ? -1 : (L.y + L.h > Z.H - 60 ? 1 : 0); if (x > W || y > H || x + L.w < 0 || y + L.h < 0) return;
+      var sealed = L.req && !g.qDone(L.req);
+      if (sealed) { ctx.globalAlpha = 0.5; ctx.fillStyle = '#2a1a1a'; ctx.fillRect(x, y, L.w, L.h); ctx.fillStyle = '#c8402a'; for (var bx = 0; bx < L.w; bx += 12) ctx.fillRect(Math.round(x + bx), y, 3, L.h); ctx.globalAlpha = 1; return; }
       ctx.globalAlpha = 0.16 + 0.1 * Math.sin(g.t * 4); ctx.fillStyle = '#ffd860'; ctx.fillRect(x, y, L.w, L.h);
       for (var k = 0; k < 3; k++) { var ph = ((g.t * 1.5 + k / 3) % 1), px = x + L.w / 2 + dirx * (ph - 0.5) * 24, py = y + L.h / 2 + diry * (ph - 0.5) * 24; ctx.globalAlpha = Math.sin(ph * 3.14) * 0.9; ctx.fillStyle = '#fff0b0'; for (var q = 0; q < 6; q++) { if (diry) ctx.fillRect(Math.round(px - 7 + q), Math.round(py + diry * (q < 3 ? q : 6 - q) * -1), 2, 3); else ctx.fillRect(Math.round(px + dirx * -((q < 3 ? q : 6 - q))), Math.round(py - 7 + q * 2), 3, 2); } }
       ctx.globalAlpha = 1;

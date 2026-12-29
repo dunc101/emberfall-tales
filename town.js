@@ -20,7 +20,9 @@
     this.trusts.forEach(function (t, i) { t.x = p.x - 30 + i * 22; t.y = p.y + 26; t.sm = false; t.ua = null; });
   };
   G.setZone = function (id, sx, sy) {
-    if (!ED.zones[id]) return; this.enterZone(id, sx, sy); this.emit('zone', this.p, null, this.Z.name, { id: id });
+    if (!ED.zones[id]) return; var from = this.zoneId; this.enterZone(id, sx, sy);
+    /* face away from the gate you came through */
+    var back = (this.Z.lines || []).filter(function (l) { return l.to === from; })[0]; this.p.arrive = back ? faceDir(this.p.x - (back.x + back.w / 2), this.p.y - (back.y + back.h / 2)) : null; this.emit('zone', this.p, null, this.Z.name, { id: id });
     this.log('You enter ' + this.Z.name + '.', 'sys'); this.persist();
   };
   G.zoneStep = function (dt) {

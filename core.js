@@ -13,6 +13,7 @@
     JOBLIST.forEach(function (j) { if (!sv.jobs[j]) sv.jobs[j] = { lv: 1, xp: 0 }; });
     sv.gear = sv.gear || {};
     this.p = this.mk({ name: 'You', team: 'p', x: 0, y: 0, r: 10, sr: 14, spd: 140, isPlayer: true, hm: 1 });
+    if (this.fixGear) this.fixGear();
     this.recalc(true);
     this.trusts = []; this.mons = []; this.summonQ = [];
     this.saveT = 0;
@@ -49,15 +50,10 @@
 
   /* ---------- player stats ---------- */
   G.recalc = function (full) {
-    var sv = this.sv, p = this.p, mj = ED.jobs[sv.main], sj = ED.jobs[sv.sub], ml = this.main().lv, sl = this.subLv(), g = { def: 0, atk: 0, dmg: 0, hp: 0, mp: 0 };
-    ED.slots.forEach(function (s) { var it = ED.items[sv.gear[s]]; if (it) { for (var k in g) g[k] += it[k] || 0; } });
-    var rh = p.mhp ? p.hp / p.mhp : 1, rm = p.mmp ? p.mp / p.mmp : 1;
-    p.lvl = ml;
-    p.mhp = Math.round(lin(mj.hp, ml) + g.hp + (sl ? lin(sj.hp, sl) * 0.25 : 0));
-    p.mmp = Math.round(lin(mj.mp, ml) + (sl ? lin(sj.mp, sl) * 0.5 : 0) + g.mp);
-    p.atk = lin(mj.atk, ml) + (sl ? lin(sj.atk, sl) * 0.4 : 0) + g.atk;
-    p.def = lin(mj.def, ml) + (sl ? lin(sj.def, sl) * 0.4 : 0) + g.def;
-    p.wdmg = mj.wep.dmg + g.dmg; p.delay = mj.wep.delay;
+    if (this.sv.gearJob !== this.sv.main && this.swapGear) this.swapGear();
+    var p = this.p, S = this.calcStats(this.sv.gear), rh = p.mhp ? p.hp / p.mhp : 1, rm = p.mmp ? p.mp / p.mmp : 1;
+    p.lvl = this.main().lv; p.mhp = S.hp; p.mmp = S.mp; p.atk = S.atkB; p.def = S.defB; p.wdmg = S.dmg; p.delay = S.delay;
+    p.hitB = S.hitB; p.evaB = S.evaB; p.mabPct = S.mabPct; p.curePct = S.curePct; p.refresh = S.refresh; p.hm = Math.max(0.2, 1 + S.enm / 100); p.stats = S;
     if (full) { p.hp = p.mhp; p.mp = p.mmp; } else { p.hp = Math.max(1, Math.round(p.mhp * rh)); p.mp = Math.round(p.mmp * rm); }
   };
   G.ea = function (e) { var a = e.atk; if (e.buffs.berserk > this.t) a *= 1.3; if (e.buffs.pie > this.t) a += 3; return a; };
@@ -180,7 +176,7 @@
   /* experience goes to the current main job; each job keeps its own level and XP */
   G.gainXp = function (xp) {
     var self = this, j = this.main(); if (j.lv >= ED.maxLv) return;
-    j.xp += xp; this.text(this.p, '+' + xp + ' XP', '#c9a0ff'); this.log('You gain ' + xp + ' experience points.', 'win');
+    j.xp += xp; this.text(this.p, '+' + xp + ' XP', '#c9a0ff'); this.log('You gain ' + xp + ' experience points.', this._lt || 'win');
     while (j.lv < ED.maxLv && j.xp >= ED.xpNeed(j.lv)) {
       var p0 = this.p, o = { hp: p0.mhp, mp: p0.mmp, atk: p0.atk, def: p0.def };
       j.xp -= ED.xpNeed(j.lv); j.lv++; this.recalc(true);
@@ -224,7 +220,7 @@
   /* ---------- melee ---------- */
   G.swing = function (a, b) {
     this.emit('swing', a, b); if (a.ranged) this.emit('arrow', a, b);
-    if (Math.random() > 0.92) { this.emit('miss', a, b); this.log(a.name + ' misses the ' + b.name + '.', 'info'); this.text(b, 'miss', '#aaa'); a.tp = Math.min(3000, a.tp + 15); return; }
+    if (Math.random() > Math.min(0.99, 0.92 + (a.hitB || 0))) { this.emit('miss', a, b); this.log(a.name + ' misses the ' + b.name + '.', 'info'); this.text(b, 'miss', '#aaa'); a.tp = Math.min(3000, a.tp + 15); return; }
     var base = (a.wdmg + this.ea(a)) * rnd(0.85, 1.15) - this.ed(b) * 0.5, crit = Math.random() < 0.08, sneak = a.buffs.sneak;
     if (sneak) { a.buffs.sneak = 0; crit = true; this.addHate(b, a, 80); }
     if (crit) base *= (sneak ? 2 : 1.5);
@@ -234,7 +230,7 @@
   G.monSwing = function (m, b) {
     this.emit('swing', m, b);
     var d = ED.mons[m.kind], dmg;
-    if (Math.random() > 0.9) { this.emit('miss', m, b); this.log('The ' + m.name + ' misses ' + b.name + '.', 'info'); this.text(b, 'miss', '#aaa'); return; }
+    if (Math.random() > Math.max(0.6, 0.9 - (b.evaB || 0))) { this.emit('miss', m, b); this.log('The ' + m.name + ' misses ' + b.name + '.', 'info'); this.text(b, 'miss', '#aaa'); return; }
     if (d.tpMove && m.tp >= 1000) {
       m.tp = 0; var mv = d.tpMove, targets = mv.aoe ? this.party().filter(function (e) { return dist(e, m) < mv.aoe; }) : [b], self = this;
       this.log('The ' + m.name + ' uses ' + mv.n + '!', 'bad'); this.emit('monmove', m, b, mv.n, { aoe: mv.aoe });
@@ -311,7 +307,7 @@
       if (dst.stolen) this.log('The ' + dst.name + ' has nothing left to steal.', 'info');
       else { dst.stolen = true; if (Math.random() < 0.65) { this.addItem('tonic'); this.log('You steal a Herb Tonic from the ' + dst.name + '!', 'loot'); } else this.log('You fail to steal anything.', 'info'); }
     } else if (a.heal) {
-      var amt = Math.min(dst.mhp - dst.hp, Math.round((a.heal[0] + a.heal[1] * lv) * rnd(0.92, 1.08) * (src.tid === 'tank' ? 0.6 : 1)));
+      var amt = Math.min(dst.mhp - dst.hp, Math.round((a.heal[0] + a.heal[1] * lv) * rnd(0.92, 1.08) * (src.tid === 'tank' ? 0.6 : 1) * (1 + (src.curePct || 0) / 100)));
       dst.hp += amt; this.text(dst, '+' + amt, '#7f7'); this.log(nm + ' cast' + (src.isPlayer ? '' : 's') + ' ' + a.n + ' on ' + (dst.isPlayer ? 'you' : dst.name) + ': +' + amt + ' HP.', 'heal');
       this.mons.forEach(function (m) { if (!m.dead && Object.keys(m.hate).length) self.addHate(m, src, amt * 0.6); });
     } else if (id === 'protect') {
@@ -319,7 +315,7 @@
     } else if (a.nuke) {
       if (!dst || dst.dead) return;
       var w = (ED.mons[dst.kind].weak || {})[a.el || id] || 1, b = this.burst, burst = b && b.mon === dst.id && b.until > this.t;
-      var d = (12 + 3.5 * lv) * a.nuke * w * rnd(0.92, 1.08);
+      var d = (12 + 3.5 * lv) * a.nuke * w * rnd(0.92, 1.08) * (1 + (src.mabPct || 0) / 100);
       if (burst) { d *= 1.7; this.burst = null; }
       var r = this.hit(src, dst, d, 0);
       this.log(nm + ' cast' + (src.isPlayer ? '' : 's') + ' ' + a.n + ' on the ' + dst.name + ' for ' + r + (w > 1 ? ' (weak!)' : w < 1 ? ' (resisted)' : '') + '.', 'magic');
@@ -353,6 +349,7 @@
       if (e.hp <= 0) return;
       if (!combat) { e.hp = Math.min(e.mhp, e.hp + e.mhp * 0.025 * dt); e.mp = Math.min(e.mmp, e.mp + e.mmp * 0.025 * dt); if (e.hp > e.mhp - 0.5) e.hp = e.mhp; }
       else e.mp = Math.min(e.mmp, e.mp + 0.4 * dt);
+      if (e.refresh) e.mp = Math.min(e.mmp, e.mp + e.refresh * 0.33 * dt);
       for (var b in e.buffs) if (typeof e.buffs[b] === 'number' && e.buffs[b] > 1 && e.buffs[b] < t) e.buffs[b] = 0;
       if (e.cast && t >= e.cast.end) { var c = e.cast; e.cast = null; if (c.id === 'summon') { self.doSummon(c.tid); return; } if (!c.dst || !c.dst.dead || c.id === 'cure') self.finish(e, c.id, c.dst && c.dst.dead && c.id === 'cure' ? self.lowest() : c.dst, c.lv); }
     });
@@ -391,7 +388,10 @@
   };
   G.moveTo = function (e, x, y, stop, dt) {
     var d = Math.hypot(x - e.x, y - e.y); if (d <= stop) return;
-    var s = Math.min(e.spd * dt, d - stop + 0.01); e.x += (x - e.x) / d * s; e.y += (y - e.y) / d * s; this.block(e);
+    var s = Math.min(e.spd * dt, d - stop + 0.01), ox = e.x, oy = e.y, ux = (x - ox) / d, uy = (y - oy) / d;
+    e.x = ox + ux * s; e.y = oy + uy * s; this.block(e);
+    /* blocked by a wall, a fountain or a pond: slide around it (remember which way worked) */
+    if (s > 0.3 && Math.hypot(e.x - ox, e.y - oy) < s * 0.45) { var tries = e.slide ? [e.slide, -e.slide] : [1, -1], k, c, sn, vx, vy; for (k = 0; k < tries.length; k++) for (var a = 0.8; a <= 1.6; a += 0.4) { c = Math.cos(a * tries[k]); sn = Math.sin(a * tries[k]); vx = ux * c - uy * sn; vy = ux * sn + uy * c; e.x = ox + vx * s; e.y = oy + vy * s; this.block(e); if (Math.hypot(e.x - ox, e.y - oy) >= s * 0.6) { e.slide = tries[k]; return; } } e.x = ox; e.y = oy; }
   };
   /* nobody stands inside anybody else: push overlapping bodies apart (the player gives way least) */
   G.separate = function () {
@@ -494,5 +494,5 @@
   Game.load = function () { try { var s = localStorage.getItem('emberfall_save_v4') || localStorage.getItem('emberfall_save_v3') || localStorage.getItem('emberfall_save_v2') || localStorage.getItem('emberfall_save_v1'); var o = s ? JSON.parse(s) : null; if (o && (!o.jobs || !ED.jobs[o.main] || !ED.jobs[o.sub])) return null; return o; } catch (e) { return null; } };
 
   var out = { Game: Game, ED: ED };
-  if (typeof module !== 'undefined') { module.exports = out; require('./world.js'); require('./town.js'); require('./items.js'); require('./quests.js'); } else window.Emberfall = out;
+  if (typeof module !== 'undefined') { module.exports = out; require('./world.js'); require('./town.js'); require('./items.js'); require('./quests.js'); require('./gear.js'); } else window.Emberfall = out;
 })();

@@ -21,21 +21,43 @@
     var imgs = {}, pending = 0, bad = 0;
     function get(src) { if (imgs[src]) return imgs[src]; var im = new Image(); pending++; im.onload = function () { if (!--pending) build(); }; im.onerror = function () { bad++; if (!--pending) build(); }; im.src = 'assets/lpc/' + src; return (imgs[src] = im); }
     Object.keys(LPC_CHARS).forEach(function (k) { anims(k).forEach(function (a) { LPC_CHARS[k][a].forEach(function (l) { get(l[1]); }); }); });
+    /* draw a list of [z, path, tint?] layers into one animation strip (rows: up, left, down, right; hurt has one row) */
+    function compose(layers, a) {
+      var fr = SP.FR[a], rows = a === 'hurt' ? 1 : 4, F = 64;
+      layers.forEach(function (l) { var im = imgs[l[1]]; if (im && im.width) F = Math.max(F, im.height / rows); });
+      var c = cv(F * fr, F * rows), g = c.getContext('2d');
+      layers.forEach(function (l) {
+        var im = imgs[l[1]]; if (!im || !im.width) return; var f = im.height / rows, cols = Math.round(im.width / f), src = im;
+        if (l[2]) { src = cv(im.width, im.height); var tg = src.getContext('2d'); tg.drawImage(im, 0, 0); tg.globalCompositeOperation = 'multiply'; tg.fillStyle = l[2]; tg.fillRect(0, 0, im.width, im.height); tg.globalCompositeOperation = 'destination-in'; tg.drawImage(im, 0, 0); }
+        /* a layer cell may be bigger than 64 (oversize weapons); 'walk' oversize layers have 8 columns (no stand frame), so shift them by one */
+        if (f === F && cols === fr) g.drawImage(src, 0, 0);
+        else for (var r = 0; r < rows; r++) for (var q = 0; q < fr; q++) { var sc = cols === fr ? q : Math.max(0, q - 1); g.drawImage(src, sc * f, r * f, f, f, q * F + (F - f) / 2, r * F + (F - f) / 2, f, f); }
+      });
+      return { c: c, F: F, n: fr, rows: rows };
+    }
+    /* every layer path the manifest knows, per animation: the parts bin for gear looks */
+    function bin() { SP.pool = {}; Object.keys(LPC_CHARS).forEach(function (k) { anims(k).forEach(function (a) { var P = SP.pool[a] = SP.pool[a] || {}; LPC_CHARS[k][a].forEach(function (l) { P[l[1]] = l[0]; }); }); }); }
+    var PLAYER_BASE = ['body/bodies/male', 'head/heads/human/male', 'eyes/human/adult/default'], TPL = { staff: 'WHM', sword: 'WAR', dagger: 'THF', mace: 'WAR', none: 'WAR' };
+    /* the player's look: layers chosen by equipped gear. spec = { weapon, sub, head, body, legs, feet } each { p: path prefix, c: colour, t: tint } or null */
+    SP.look = function (spec) {
+      var key = 'P' + JSON.stringify(spec); if (SP.sheets[key]) return key;
+      var wp = spec.weapon ? spec.weapon.p : '', tpl = LPC_CHARS[TPL[/magic/.test(wp) ? 'staff' : /dagger/.test(wp) ? 'dagger' : /mace/.test(wp) ? 'mace' : /sword/.test(wp) ? 'sword' : 'none']];
+      var sh = SP.sheets[key] = { atk: tpl.atk, stance: tpl.stance, draw: tpl.draw, snd: tpl.snd, glow: tpl.glow };
+      ['walk', 'walkw', 'slash', 'spellcast', 'hurt'].forEach(function (a) {
+        var P = SP.pool[a] || {}, out = [];
+        function add(p, c, t) { Object.keys(P).forEach(function (path) { if (path.indexOf(p) === 0 && (!c || path.slice(-c.length - 4) === c + '.png')) out.push([P[path], path, t || null]); }); }
+        PLAYER_BASE.forEach(function (p) { add(p); });
+        if (!spec.head) add('hair/plain/adult');
+        ['feet', 'legs', 'body', 'head', 'weapon', 'sub'].forEach(function (s) { if (spec[s]) add(spec[s].p, spec[s].c, spec[s].t); });
+        out.sort(function (x, y) { return x[0] - y[0]; }); sh[a] = compose(out, a);
+      });
+      return key;
+    };
     function build() {
+      bin();
       Object.keys(LPC_CHARS).forEach(function (k) {
         SP.sheets[k] = { atk: LPC_CHARS[k].atk, stance: LPC_CHARS[k].stance, draw: LPC_CHARS[k].draw, snd: LPC_CHARS[k].snd, glow: LPC_CHARS[k].glow };
-        anims(k).forEach(function (a) {
-          var fr = SP.FR[a], rows = a === 'hurt' ? 1 : 4, F = 64;
-          LPC_CHARS[k][a].forEach(function (l) { var im = imgs[l[1]]; if (im.width) F = Math.max(F, im.height / rows); });
-          var c = cv(F * fr, F * rows), g = c.getContext('2d');
-          LPC_CHARS[k][a].forEach(function (l) {
-            var im = imgs[l[1]]; if (!im.width) return; var f = im.height / rows, cols = Math.round(im.width / f);
-            /* a layer cell may be bigger than 64 (oversize weapons); 'walk' oversize layers have 8 columns (no stand frame), so shift them by one */
-            if (f === F && cols === fr) g.drawImage(im, 0, 0);
-            else for (var r = 0; r < rows; r++) for (var q = 0; q < fr; q++) { var sc = cols === fr ? q : Math.max(0, q - 1); g.drawImage(im, sc * f, r * f, f, f, q * F + (F - f) / 2, r * F + (F - f) / 2, f, f); }
-          });
-          SP.sheets[k][a] = { c: c, F: F, n: fr, rows: rows };
-        });
+        anims(k).forEach(function (a) { SP.sheets[k][a] = compose(LPC_CHARS[k][a], a); });
       });
       makeMonsters(); makeTrees(); SP.bad = bad; SP.ready = true; done();
     }
@@ -198,9 +220,12 @@
   /* ---------- 16x16 item icons, drawn in code ---------- */
   var IC = {};
   SP.icon = function (id, it) {
-    if (IC[id]) return IC[id]; var c = cv(16, 16), g = c.getContext('2d'), R = function (x, y, w, h, col) { rect(g, x, y, w, h, col); }, tier = /bronze/.test(id) ? ['#c88a4a', '#e8b070'] : /steel|plate/.test(id) ? ['#c8d0e0', '#f0f4ff'] : /gold/.test(id) ? ['#e8c040', '#fff0a0'] : /silver/.test(id) ? ['#c0c8d4', '#ffffff'] : /iron|chain/.test(id) ? ['#9aa0b0', '#d0d6e4'] : ['#a07850', '#c8a070'];
+    if (IC[id]) return IC[id]; var c = cv(16, 16), g = c.getContext('2d'), R = function (x, y, w, h, col) { rect(g, x, y, w, h, col); }, tier = /bronze/.test(id) ? ['#c88a4a', '#e8b070'] : /steel|plate/.test(id) ? ['#c8d0e0', '#f0f4ff'] : /gold/.test(id) ? ['#e8c040', '#fff0a0'] : /silver/.test(id) ? ['#c0c8d4', '#ffffff'] : /iron|chain/.test(id) ? ['#7f98c8', '#c0d0f0'] : /sage|orb|dawn|scholar/.test(id) ? ['#6a8ae0', '#b8ccff'] : /night|shade/.test(id) ? ['#5a5a78', '#9a9ac0'] : /wind/.test(id) ? ['#6aab5a', '#b8f0a0'] : /ember|copper/.test(id) ? ['#d86a30', '#ffc080'] : ['#a07850', '#c8a070'];
     var sl = it && it.slot;
-    if (sl === 'weapon') { R(7, 1, 2, 10, tier[0]); R(7, 1, 1, 10, tier[1]); R(4, 11, 8, 2, '#6a4a2a'); R(7, 13, 2, 3, '#4a3018'); }
+    if (sl === 'weapon' && /staff|rod/.test(id)) { R(7, 4, 2, 12, '#8a6a3a'); R(7, 4, 1, 12, '#b08a52'); R(5, 0, 6, 5, tier[0]); R(6, 1, 4, 3, tier[1]); R(7, 2, 2, 1, '#ffffff'); }
+    else if (sl === 'weapon' && /dagger/.test(id)) { R(7, 3, 2, 7, tier[0]); R(7, 3, 1, 7, tier[1]); R(5, 10, 6, 2, '#6a4a2a'); R(7, 12, 2, 3, '#4a3018'); }
+    else if (sl === 'weapon' && /mace/.test(id)) { R(7, 5, 2, 10, '#8a6a3a'); R(5, 1, 6, 6, tier[0]); R(5, 1, 6, 2, tier[1]); R(4, 3, 8, 2, tier[0]); }
+    else if (sl === 'weapon') { R(7, 1, 2, 10, tier[0]); R(7, 1, 1, 10, tier[1]); R(4, 11, 8, 2, '#6a4a2a'); R(7, 13, 2, 3, '#4a3018'); }
     else if (sl === 'sub') { R(3, 2, 10, 8, tier[0]); R(4, 10, 8, 2, tier[0]); R(6, 12, 4, 2, tier[0]); R(3, 2, 10, 2, tier[1]); R(7, 4, 2, 8, '#a83a2a'); }
     else if (sl === 'head') { R(3, 4, 10, 7, tier[0]); R(3, 4, 10, 2, tier[1]); R(3, 9, 3, 4, tier[0]); R(10, 9, 3, 4, tier[0]); R(5, 8, 6, 2, '#1a1018'); }
     else if (sl === 'body') { R(3, 3, 10, 11, tier[0]); R(1, 3, 3, 6, tier[0]); R(12, 3, 3, 6, tier[0]); R(6, 3, 4, 2, '#1a1018'); R(3, 3, 10, 2, tier[1]); R(3, 10, 10, 1, '#4a3a2a'); }
@@ -208,7 +233,8 @@
     else if (sl === 'legs') { R(3, 2, 10, 4, tier[0]); R(3, 6, 4, 8, tier[0]); R(9, 6, 4, 8, tier[0]); R(3, 2, 10, 1, tier[1]); R(3, 13, 4, 1, tier[1]); R(9, 13, 4, 1, tier[1]); }
     else if (sl === 'feet') { R(3, 3, 5, 9, tier[0]); R(3, 11, 10, 3, tier[0]); R(3, 3, 5, 1, tier[1]); R(3, 13, 10, 1, '#2a1a10'); }
     else if (sl === 'ring') { R(5, 5, 6, 6, '#e8c040'); R(7, 7, 2, 2, '#00000000'); g.clearRect(7, 7, 2, 2); R(6, 2, 4, 3, '#ff6a30'); R(7, 2, 2, 1, '#ffe090'); }
-    else if (sl === 'charm') { R(7, 1, 2, 5, '#6a4a2a'); R(4, 6, 8, 8, '#c8a050'); R(5, 7, 6, 6, tier[1] === '#c8a070' ? '#e8d090' : tier[1]); R(7, 9, 2, 2, '#a83a2a'); }
+    else if (sl === 'ranged') { R(4, 2, 2, 12, '#6a4a2a'); R(5, 1, 3, 2, '#6a4a2a'); R(5, 13, 3, 2, '#6a4a2a'); R(6, 3, 1, 10, '#e8e0c8'); R(7, 7, 7, 1, tier[1]); R(12, 5, 2, 5, tier[0]); }
+    else if (sl === 'neck') { R(7, 1, 2, 5, '#6a4a2a'); R(4, 6, 8, 8, '#c8a050'); R(5, 7, 6, 6, tier[1] === '#c8a070' ? '#e8d090' : tier[1]); R(7, 9, 2, 2, '#a83a2a'); }
     else if (it && it.learn) { var sp = ED.abil[it.learn] && ED.abil[it.learn].kind === 'spell'; if (sp) { R(3, 2, 10, 12, '#e8d8a8'); R(3, 2, 10, 1, '#c8b078'); R(3, 13, 10, 1, '#c8b078'); R(5, 4, 6, 1, '#6a5a3a'); R(5, 6, 6, 1, '#6a5a3a'); R(5, 8, 4, 1, '#6a5a3a'); var el = (ED.abil[it.learn].el || it.learn); R(9, 9, 4, 4, /fire/.test(el) ? '#e04a20' : /blizz/.test(el) ? '#4a9ae0' : /stone/.test(el) ? '#a08050' : /gale/.test(el) ? '#40c080' : /thunder/.test(el) ? '#e0c020' : /cure|protect|smite/.test(el) ? '#f0f0d0' : '#9a7ae0'); } else { R(3, 2, 10, 12, '#6a3a2a'); R(3, 2, 2, 12, '#4a2a1a'); R(5, 4, 7, 1, '#e8d890'); R(5, 6, 7, 1, '#e8d890'); R(6, 9, 5, 4, '#c8a040'); } }
     else if (id === 'tonic') { R(6, 1, 4, 3, '#a07850'); R(5, 4, 6, 2, '#d8d8e0'); R(3, 6, 10, 8, '#40b060'); R(4, 7, 3, 5, '#80e090'); }
     else if (id === 'ether') { R(6, 1, 4, 3, '#a07850'); R(5, 4, 6, 2, '#d8d8e0'); R(3, 6, 10, 8, '#4a7ae0'); R(4, 7, 3, 5, '#90b8ff'); }

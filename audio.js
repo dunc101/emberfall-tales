@@ -67,21 +67,27 @@
     g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.22, t + 0.12); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.45);
     o.connect(f1); o.connect(f2); f1.connect(g); f2.connect(g); g.connect(sfx); o.start(t); o.stop(t + 0.5); noise(t, 0.35, 0.12, 'bandpass', 900, 0);
   }
-  /* level-up jingle (original): rising G major arpeggio, then a held G add9 chord with brass-like saws, bells and a little reverb */
-  function brass(f, t, d, g, dest) {
+    function brass(f, t, d, g, dest) {
     var fl = ctx.createBiquadFilter(), a = ctx.createGain(); fl.type = 'lowpass'; fl.frequency.setValueAtTime(500, t); fl.frequency.linearRampToValueAtTime(2800, t + 0.12); fl.frequency.linearRampToValueAtTime(1500, t + d);
     a.gain.setValueAtTime(0.0001, t); a.gain.linearRampToValueAtTime(g, t + 0.04); a.gain.setValueAtTime(g, t + d * 0.7); a.gain.exponentialRampToValueAtTime(0.0001, t + d + 0.35);
     [-7, 7].forEach(function (dt) { var o = ctx.createOscillator(); o.type = 'sawtooth'; o.frequency.value = f; o.detune.value = dt; o.connect(fl); o.start(t); o.stop(t + d + 0.4); }); fl.connect(a); a.connect(dest);
   }
-  function levelJingle(t) {
-    var jb = ctx.createGain(), rv = ctx.createGain(); jb.connect(sfx); rv.gain.value = 0.55; jb.connect(rv); rv.connect(revIn);
-    [392, 494, 587, 784, 988, 1175].forEach(function (f, i) { tone(f, t + i * 0.075, 0.5, 'triangle', 0.1, 0, jb); tone(f * 2, t + i * 0.075, 0.3, 'sine', 0.035, 0, jb); });
-    var c = t + 0.52; [196, 294, 392, 494, 587, 880].forEach(function (f) { brass(f, c, 1.1, 0.04, jb); });
-    tone(98, c, 1.3, 'sine', 0.3, 0, jb); noise(c, 0.35, 0.1, 'bandpass', 800, 6000, jb);
-    [1568, 1976, 2349].forEach(function (f, i) { tone(f, c + 0.02 + i * 0.06, 1.3, 'sine', 0.05, 0, jb); tone(f * 2.76, c + 0.02 + i * 0.06, 0.5, 'sine', 0.012, 0, jb); });
-    tone(3136, t + 1.6, 0.7, 'sine', 0.035, 0, jb);
+  /* level-up chime (original): a quick celesta rise over Ab maj9 with a small falling flourish, then a held Abmaj9 under a warm brass and string swell, twinkling highs and a long airy tail */
+  function swell(f, t, d, g, dest) {
+    var fl = ctx.createBiquadFilter(), a = ctx.createGain(); fl.type = 'lowpass'; fl.frequency.setValueAtTime(380, t); fl.frequency.linearRampToValueAtTime(2200, t + 0.5); fl.frequency.linearRampToValueAtTime(1100, t + d);
+    a.gain.setValueAtTime(0.0001, t); a.gain.linearRampToValueAtTime(g, t + 0.38); a.gain.setValueAtTime(g, t + d * 0.55); a.gain.exponentialRampToValueAtTime(0.0001, t + d + 0.6);
+    [-9, 0, 9].forEach(function (dt) { var o = ctx.createOscillator(); o.type = 'sawtooth'; o.frequency.value = f; o.detune.value = dt; o.connect(fl); o.start(t); o.stop(t + d + 0.65); }); fl.connect(a); a.connect(dest);
   }
-
+  function celesta(f, t, g, dest) { tone(f, t, 1.0, 'sine', g, 0, dest); tone(f * 4, t, 0.28, 'sine', g * 0.3, 0, dest); tone(f * 2, t, 0.5, 'triangle', g * 0.25, 0, dest); }
+  function levelJingle(t) {
+    var jb = ctx.createGain(), rv = ctx.createGain(); jb.connect(sfx); rv.gain.value = 0.85; jb.connect(rv); rv.connect(revIn);
+    [[311.13, 0], [415.3, 0.085], [523.25, 0.17], [622.25, 0.25], [783.99, 0.33]].forEach(function (n) { celesta(n[0], t + n[1], 0.11, jb); });
+    celesta(932.33, t + 0.44, 0.09, jb); celesta(830.61, t + 0.5, 0.08, jb);
+    var c = t + 0.62; [207.65, 311.13, 523.25, 783.99].forEach(function (f) { swell(f, c, 1.3, 0.035, jb); }); swell(932.33, c + 0.05, 1.2, 0.02, jb);
+    tone(103.83, c, 1.6, 'sine', 0.26, 0, jb); [415.3, 523.25, 622.25, 783.99, 932.33].forEach(function (f) { celesta(f, c, 0.05, jb); });
+    [1661, 2093, 2489, 3136, 2093, 3322].forEach(function (f, i) { tone(f, c + 0.12 + i * 0.13, 0.7, 'sine', 0.032, 0, jb); tone(f * 2.76, c + 0.12 + i * 0.13, 0.25, 'sine', 0.008, 0, jb); });
+    noise(c, 0.5, 0.05, 'highpass', 5000, 9000, jb);
+  }
 
   /* ---------- music voices (all go to a track's gain node; trk.dl is its delay send) ---------- */
   function fq(m) { return 440 * Math.pow(2, (m - 69) / 12); }

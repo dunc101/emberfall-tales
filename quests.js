@@ -46,7 +46,7 @@
   G.qStart = function (id) {
     var q = Q[id]; this.sv.quests[id] = { s: 0, n: 0 }; var self = this;
     Object.keys(q.giveKey || {}).forEach(function (k) { self.addItem(k, q.giveKey[k]); self.log('You receive a key item: ' + I[k].n + '.', 'loot'); });
-    this.log('Quest accepted: ' + q.n + '.', 'level'); this.emit('quest', this.p, null, 'Quest accepted'); this.persist();
+    this.log('Quest accepted: ' + q.n + '.', 'quest'); this.emit('quest', this.p, null, 'Quest accepted'); this.persist();
   };
   G.qText = function (id) {
     var st = this.qStep(id); if (!st) return ''; var s = this.sv.quests[id];
@@ -57,29 +57,37 @@
   G.qAdvance = function (id) {
     var s = this.sv.quests[id], q = Q[id]; s.s++; s.n = 0;
     if (s.s >= q.steps.length) return this.qComplete(id);
-    this.log('Quest updated: ' + q.n + ' - ' + this.qText(id), 'level'); this.emit('quest', this.p, null, 'Quest updated'); this.persist();
+    this.log('Quest updated: ' + q.n + ' - ' + this.qText(id), 'quest'); this.emit('quest', this.p, null, 'Quest updated'); this.persist();
   };
+  G.npcName = function (id) { var out = id; Object.keys(ED.zones).forEach(function (z) { (ED.zones[z].npcs || []).forEach(function (n) { if (n.id === id) out = n.name; }); }); return out; };
   G.qComplete = function (id) {
-    var q = Q[id], r = q.rw || {}, self = this; this.sv.quests[id] = { done: 1 };
-    this.log('Quest complete: ' + q.n + '!', 'level'); this.emit('quest', this.p, null, 'Quest complete!');
-    if (r.embers) { this.addEmbers(r.embers); this.log('You receive ' + r.embers + ' Embers.', 'loot'); }
-    if (r.xp) this.gainXp(r.xp);
-    Object.keys(r.items || {}).forEach(function (k) { if (!self.addItem(k, r.items[k])) self.log('Your bag is full. ' + I[k].n + ' is lost!', 'bad'); else self.log('You receive ' + (r.items[k] > 1 ? r.items[k] + ' ' : 'a ') + I[k].n + '.', 'loot'); });
-    if (r.trust) { this.sv.tr[r.trust] = 1; this.log(this.tdef(r.trust).n + ' (' + ED.jobName(this.tdef(r.trust).job) + ') will now fight at your side. Use the Party window to summon them.', 'level'); }
-    this.persist();
+    var q = Q[id], r = q.rw || {}, self = this, rows = [], p = this.p; this.sv.quests[id] = { done: 1 }; this._lt = 'quest';
+    this.log('Quest complete: ' + q.n + '!', 'quest'); this.emit('quest', p, null, 'Quest complete!');
+    if (r.embers) { this.addEmbers(r.embers); this.log('You obtain ' + r.embers + ' Embers.', 'quest'); this.text(p, '+' + r.embers + ' Embers', '#ffb040'); rows.push({ k: 'embers', t: r.embers + ' Embers' }); }
+    if (r.xp) { this.gainXp(r.xp); rows.push({ k: 'xp', t: r.xp + ' XP' }); }
+    Object.keys(r.items || {}).forEach(function (k) {
+      var n = r.items[k], it = I[k], nm = n > 1 ? n + ' ' + it.n + 's' : (/^[aeiou]/i.test(it.n) ? 'an ' : 'a ') + it.n;
+      if (!self.addItem(k, n)) { self.log('Your bag is full. ' + it.n + ' is lost!', 'bad'); return; }
+      self.log(it.key ? 'You obtain the key item: ' + it.n + '.' : 'You obtain ' + nm + '.' + (it.learn ? ' Read it from your bag (I) to learn it.' : ''), 'quest');
+      if (it.slot && !self.sv.gear[it.slot]) self.equip(k, true);
+      rows.push({ k: 'item', id: k, t: (n > 1 ? n + ' x ' : '') + it.n });
+    });
+    if (r.trust) { this.sv.tr[r.trust] = 1; this.log(this.tdef(r.trust).n + ' can now be summoned!', 'quest'); rows.push({ k: 'trust', t: this.tdef(r.trust).n }); }
+    Object.keys(Q).forEach(function (k) { if (Q[k].pre === id && !self.sv.quests[k]) self.log('New quest available: ' + Q[k].n + '. Talk to ' + self.npcName(Q[k].giver) + '.', 'quest'); });
+    this._lt = null; this.questBanner = { t: this.t, name: q.n, rows: rows }; this.persist();
   };
   /* kills (and gathering) count toward the current step */
   G.questEvent = function (type, arg) {
     var self = this; this.qActiveIds().forEach(function (id) {
       var st = self.qStep(id), s = self.sv.quests[id]; if (!st) return;
-      if (type === 'kill' && st.t === 'kill' && st.kind === arg) { s.n++; self.text(self.p, Q[id].n.slice(0, 18) + ' ' + Math.min(s.n, st.n) + '/' + st.n, '#ffe090'); if (s.n >= st.n) self.qAdvance(id); }
+      if (type === 'kill' && st.t === 'kill' && st.kind === arg) { s.n++; self.text(self.p, Q[id].n.slice(0, 18) + ' ' + Math.min(s.n, st.n) + '/' + st.n, '#ffe090'); self.log(st.txt + ' ' + Math.min(s.n, st.n) + '/' + st.n, 'quest'); if (s.n >= st.n) self.qAdvance(id); }
     });
   };
   /* every frame: collect and explore steps finish by themselves */
   G.questTick = function () {
     var self = this, p = this.p; this.qActiveIds().forEach(function (id) {
       var st = self.qStep(id); if (!st) return;
-      if (st.t === 'collect' && self.count(st.item) >= st.n) self.qAdvance(id);
+      if (st.t === 'collect') { var c = Math.min(self.count(st.item), st.n), sq = self.sv.quests[id]; if (sq.cl !== undefined && c > sq.cl) self.log(I[st.item].n + ' ' + c + '/' + st.n, 'quest'); sq.cl = c; if (c >= st.n) { delete sq.cl; self.qAdvance(id); } }
       else if (st.t === 'explore' && self.zoneId === st.zone && Math.hypot(p.x - st.x, p.y - st.y) < st.r) { if (st.gain) { self.addItem(st.gain, 1); self.log('You find a key item: ' + I[st.gain].n + '.', 'loot'); } self.log('You search the ' + (st.txt.split(' the ').pop()) + '.', 'sys'); self.qAdvance(id); }
     });
   };
