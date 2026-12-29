@@ -1,4 +1,4 @@
-﻿# Emberfall Tales
+# <img src="icon-512.png" width="48" height="48" align="absmiddle" alt="Emberfall Tales emblem"> Emberfall Tales
 
 > **This repository is public.** Never commit credentials, tokens, keys, `.env` files, cookies or personal data. Run `node tools/scan-secrets.js` before every commit and push.
 
