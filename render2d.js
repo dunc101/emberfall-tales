@@ -32,24 +32,31 @@
       }
       return list;
     }
-    (Z.mobs || []).forEach(function (m) { SPOTS = SPOTS.concat(m.spots || []); });
+    /* everything else: trees and rocks by biome, kept off roads, water, spawn spots, exits and the hub */
+    var grid = {}; (Z.mobs || []).forEach(function (m) { (m.spots || []).forEach(function (p) { var k = (p[0] >> 6) + ',' + (p[1] >> 6); (grid[k] = grid[k] || []).push(p); }); });
+    var lakes = Z.lakes || (P ? [P] : []), TR = { forest: [1.7, [0, 1, 2], 1], jungle: [2.2, [0, 1, 2], 1], plains: [1, [0, 1, 2], 0.55], farm: [0.35, [2], 0.55], moon: [1.1, [0, 1], 0.7], snow: [0.9, [0, 1], 0.6], swamp: [1.2, [2, 3], 0.7], desert: [0.22, [3], 1], coast: [0.16, [2], 1], scorch: [0.5, [3], 0.5], crown: [0.45, [3], 0.6], salt: [0, [], 1], cave: [0, [], 1], vault: [0, [], 1], citadel: [0, [], 1] }[bio] || [1, [0, 1, 2], 0.55], dens = TR[0], S0 = Z.scorch, hub = Z.hub;
     function ok(x, y) {
       if (SP.pdist(Z, x, y) < 24) return false;
-      if (P) { var a = (x - P.x) / (P.rx + 30), b = (y - P.y) / (P.ry + 22); if (a * a + b * b < 1) return false; }
-      for (var q = 0; q < SPOTS.length; q++) if (Math.hypot(x - SPOTS[q][0], y - SPOTS[q][1]) < 55) return false;
-      for (var l = 0; l < (Z.lines || []).length; l++) { var L = Z.lines[l]; if (x > L.x - 70 && x < L.x + L.w + 70 && y > L.y - 70 && y < L.y + L.h + 70) return false; }
+      for (var k = 0; k < lakes.length; k++) { var a = (x - lakes[k].x) / (lakes[k].rx + 30), b = (y - lakes[k].y) / (lakes[k].ry + 22); if (a * a + b * b < 1) return false; }
+      if (Z.sea && (Z.sea.side === 's' ? y > Z.H - Z.sea.depth - 130 : Z.sea.side === 'n' ? y < Z.sea.depth + 130 : Z.sea.side === 'e' ? x > Z.W - Z.sea.depth - 130 : x < Z.sea.depth + 130)) return false;
+      if (hub && Math.hypot(x - hub.x, y - hub.y) < hub.r * 1.05) return false;
+      if ((Z.solids || []).some(function (s) { return s.r !== undefined ? Math.hypot(x - s.cx, y - s.cy) < s.r + 50 : x > s.x - 50 && x < s.x + s.w + 50 && y > s.y - 70 && y < s.y + s.h + 50; })) return false;
+      for (var gx = (x >> 6) - 1; gx <= (x >> 6) + 1; gx++) for (var gy = (y >> 6) - 1; gy <= (y >> 6) + 1; gy++) { var cell = grid[gx + ',' + gy]; if (cell) for (var q = 0; q < cell.length; q++) if (Math.hypot(x - cell[q][0], y - cell[q][1]) < 55) return false; }
+      for (var l = 0; l < (Z.lines || []).length; l++) { var L = Z.lines[l]; if (x > L.x - 90 && x < L.x + L.w + 90 && y > L.y - 90 && y < L.y + L.h + 90) return false; }
       return true;
     }
-    var dens = bio === 'forest' ? 1.7 : bio === 'scorch' ? 0.5 : 1, S0 = Z.scorch;
-    for (var n = 0; n < 1100 * area * dens && list.length < 340 * area * dens; n++) {
-      var x = 20 + r() * (Z.W - 40), y = 50 + r() * (Z.H - 50), edge = x < 60 || x > Z.W - 60 || y > Z.H - 60, dead = bio === 'scorch' || (S0 && Math.pow((x - S0.x) / S0.rx, 2) + Math.pow((y - S0.y) / S0.ry, 2) < 1);
-      if (!ok(x, y)) continue; if (bio !== 'forest' && !edge && !dead && r() < 0.45) continue; if (dead && r() < (bio === 'scorch' ? 0.75 : 0.6)) continue;
-      list.push({ k: 'tree', i: dead ? 3 : bio === 'forest' ? (r() < 0.15 ? 2 : r() < 0.6 ? 0 : 1) : (r() < 0.2 ? 2 : (r() < 0.5 ? 0 : 1)), x: x, y: y });
+    var cap = Math.min(9000, 340 * area * dens), tries = Math.min(60000, 1100 * area * dens);
+    for (var n = 0; n < tries && list.length < cap; n++) {
+      var x = 20 + r() * (Z.W - 40), y = 50 + r() * (Z.H - 50), edge = x < 60 || x > Z.W - 60 || y > Z.H - 60;
+      if (!TR[1].length || !ok(x, y)) continue; if (!edge && r() < 1 - TR[2] * (dens >= 1 ? 1 : 1)) continue;
+      list.push({ k: 'tree', i: TR[1][(r() * TR[1].length) | 0], x: x, y: y });
     }
-    for (var q2 = 0; q2 < 320 * area * (bio === 'scorch' ? 2.5 : 1) && list.length < 600 * area * dens; q2++) { var rx = 20 + r() * (Z.W - 40), ry = 50 + r() * (Z.H - 50); if (ok(rx, ry)) list.push({ k: 'rock', i: r() < 0.5 ? 0 : 1, x: rx, y: ry }); }
+    for (var q2 = 0; q2 < 320 * area * (bio === 'scorch' || bio === 'crown' || bio === 'cave' ? 2.5 : 1) && q2 < 30000; q2++) { var rx = 20 + r() * (Z.W - 40), ry = 50 + r() * (Z.H - 50); if (ok(rx, ry)) list.push({ k: 'rock', i: r() < 0.5 ? 0 : 1, x: rx, y: ry }); }
     (Z.landmarks || []).forEach(function (l) { list.push({ k: 'deco', d: l.k, x: l.x, y: l.y }); });
+    (Z.finds || []).forEach(function (f) { list.push({ k: 'find', f: f, d: f.k, x: f.x, y: f.y }); });
     return list;
-  }
+  }  /* two frames of glints over a lake, drawn once */
+  function lakeFrame(P, f) { if (P._w) return P._w[f]; P._w = [0, 1].map(function (f2) { var w = SP.cv(Math.ceil(P.rx * 2 + 2), Math.ceil(P.ry * 2 + 2)), wg = w.getContext('2d'); for (var yy = 4; yy < P.ry * 2; yy += 7) for (var xx = (f2 * 6 + yy * 3) % 22; xx < P.rx * 2; xx += 22) { var ex = (xx - P.rx) / P.rx, ey = (yy - P.ry) / P.ry; if (ex * ex + ey * ey < 0.7) { wg.fillStyle = '#9ac8f0'; wg.fillRect(xx, yy, 7, 1); } } return w; }); return P._w[f]; }
   /* ---------- town life: river glints, hens, a cat, sparrows that fly off when you come near ---------- */
   var crit = [];
   function critInit(id) {
@@ -107,7 +114,7 @@
     SP.load(function () { R3.setZone(); R3.ready = true; readyCb.forEach(function (f) { f(); }); });
   };
   R3.resize = function (w, h, sc) { W = w; H = h; SC = sc; if (ctx) { ctx.imageSmoothingEnabled = false; clampCam(); } };
-  R3.setZone = function () { curZ = g.Z; critInit(g.zoneId); curId = g.zoneId; gfx = SP.gfx(curZ); scen = zscen[curId] || (zscen[curId] = buildScenery(curZ)); parts.length = 0; rings.length = 0; blobs.length = 0; projs.length = 0; pend.length = 0; ents = {}; if (g.p.arrive != null) vis(g.p).dir = g.p.arrive; cam.x = g.p.x - W / 2; cam.y = g.p.y - H / 2; clampCam(); };
+  R3.setZone = function () { curZ = g.Z; critInit(g.zoneId); curId = g.zoneId; gfx = SP.gfx(curZ); if (gfx.warm) gfx.warm(g.p.x, g.p.y); scen = zscen[curId] || (zscen[curId] = buildScenery(curZ)); parts.length = 0; rings.length = 0; blobs.length = 0; projs.length = 0; pend.length = 0; ents = {}; if (g.p.arrive != null) vis(g.p).dir = g.p.arrive; cam.x = g.p.x - W / 2; cam.y = g.p.y - H / 2; clampCam(); };
   R3.whenReady = function (f) { if (R3.ready) f(); else readyCb.push(f); };
   R3.snap = function () { if (g.p.arrive != null) vis(g.p).dir = g.p.arrive; cam.x = g.p.x - W / 2; cam.y = g.p.y - H / 2; clampCam(); };
   R3.rotate = R3.tilt = R3.zoom = function () { }; R3.yaw = function () { return 0; };
@@ -350,9 +357,9 @@
     var sx = shake ? Math.round((rnd() - 0.5) * shake) : 0, sy = shake ? Math.round((rnd() - 0.5) * shake) : 0;
     ctx.save(); ctx.translate(sx, sy); ctx.imageSmoothingEnabled = false;
     var cx = Math.round(cam.x), cy = Math.round(cam.y); cam.x = cx; cam.y = cy;
-    ctx.drawImage(gfx.ground, cx, cy, W, H, 0, 0, W, H);
+    if (gfx.chunked) gfx.draw(ctx, cx, cy, W, H); else ctx.drawImage(gfx.ground, cx, cy, W, H, 0, 0, W, H);
     if (Z.river) drawRiver(Z, cx, cy);
-    if (Z.pond && gfx.water) { var P0 = Z.pond; ctx.drawImage(gfx.water[Math.floor(g.t * 1.6) % 2], Math.round(P0.x - P0.rx - cx), Math.round(P0.y - P0.ry - cy)); }
+    (Z.lakes || (Z.pond ? [Z.pond] : [])).forEach(function (P0) { if (P0.x + P0.rx < cx || P0.x - P0.rx > cx + W || P0.y + P0.ry < cy || P0.y - P0.ry > cy + H) return; ctx.drawImage(lakeFrame(P0, Math.floor(g.t * 1.6) % 2), Math.round(P0.x - P0.rx - cx), Math.round(P0.y - P0.ry - cy)); });
     drawLines(Z, cx, cy);
     (Z.gather || []).forEach(function (sp) { if (!g.gatherSpotReady(sp)) return; var gx = sp.x - cx, gy = sp.y - cy; if (gx < -20 || gy < -20 || gx > W + 20 || gy > H + 20) return; ctx.globalAlpha = 0.3 + 0.2 * Math.sin(g.t * 4 + sp.x); disc(gx, gy - 4, 10, 5, '#fff0a0'); ctx.globalAlpha = 1; disc(gx, gy - 3, 4, 2, '#ffe060'); if (!frozen && rnd() < 0.12) P({ x: sp.x + (rnd() - 0.5) * 16, y: sp.y, z: 4, vz: 22, gz: -8, life: 0.9, col: '#fff0a0', s: 2, sh: 'star' }); });
     var t = p.tgt; if (t && !t.dead && t.team === 'n') { dotRing(t.x, t.y, 0, t.r + 8 + Math.sin(g.t * 6), 0.55, '#4aa8ff', 28, g.t * 2, true); dotRing(t.x, t.y, 0, t.r + 14, 0.4, '#a8d8ff', 22, -g.t * 1.5, true); } else if (t && !t.dead) { if (p.engaged) { dotRing(t.x, t.y, 0, t.r + 8 + Math.sin(g.t * 6), 0.55, '#ff3030', 30, g.t * 2, false); dotRing(t.x, t.y, 0, t.r + 14, 0.55, '#ff8a60', 24, -g.t * 1.5, true); } else dotRing(t.x, t.y, 0, t.r + 8 + Math.sin(g.t * 6), 0.55, '#ffffff', 28, g.t * 2, true); }
@@ -371,7 +378,7 @@
       if (it.b) { var bi = SP.building(it.b); ctx.drawImage(bi, Math.round(it.b.x - cx - 1), Math.round(it.b.y - cy - it.b.h - 1)); return; }
       if (it.c) { drawCrit(it.c, cx, cy); return; }
       if (it.fo) { var fi = fountainImg(Math.floor(g.t * 2) % 2); ctx.drawImage(fi, Math.round(Z.fountain.x - cx - 48), Math.round(Z.fountain.y - cy - 62)); return; }
-      if (it.s) { var s = it.s, img = s.k === 'tree' ? SP.tree[s.i] : s.k === 'deco' ? SP.deco(s.d) : SP.rock[s.i]; ctx.drawImage(img, Math.round(s.x - cx - img.width / 2), Math.round(s.y - cy - img.height + 3)); if (s.k === 'deco' && (s.d === 'lamp' || s.d === 'torch')) { ctx.globalAlpha = 0.13 + 0.06 * Math.sin(g.t * 9 + s.x) + 0.03 * Math.sin(g.t * 23 + s.y); disc(Math.round(s.x - cx), Math.round(s.y - cy - (s.d === 'lamp' ? 30 : 24)), 22, 15, '#ffb050'); ctx.globalAlpha = 0.1; disc(Math.round(s.x - cx), Math.round(s.y - cy - (s.d === 'lamp' ? 30 : 24)), 11, 8, '#fff0b0'); ctx.globalAlpha = 1; } return; }
+      if (it.s) { var s = it.s; if (s.k === 'find' && (g.sv.found || {})[s.f.id]) return; var img = s.k === 'tree' ? SP.tree[s.i] : (s.k === 'deco' || s.k === 'find') ? SP.deco(s.d) : SP.rock[s.i]; if (s.d === 'glint') ctx.globalAlpha = 0.55 + 0.45 * Math.sin(g.t * 5 + s.x); if (s.d === 'shrine2') { ctx.globalAlpha = 0.16 + 0.08 * Math.sin(g.t * 3); disc(Math.round(s.x - cx), Math.round(s.y - cy - 26), 30, 22, '#7ad8ff'); ctx.globalAlpha = 1; } ctx.drawImage(img, Math.round(s.x - cx - img.width / 2), Math.round(s.y - cy - img.height + 3)); ctx.globalAlpha = 1; if (s.k === 'deco' && (s.d === 'lamp' || s.d === 'torch' || s.d === 'campfire')) { ctx.globalAlpha = 0.13 + 0.06 * Math.sin(g.t * 9 + s.x) + 0.03 * Math.sin(g.t * 23 + s.y); disc(Math.round(s.x - cx), Math.round(s.y - cy - (s.d === 'lamp' ? 30 : 24)), 22, 15, '#ffb050'); ctx.globalAlpha = 0.1; disc(Math.round(s.x - cx), Math.round(s.y - cy - (s.d === 'lamp' ? 30 : 24)), 11, 8, '#fff0b0'); ctx.globalAlpha = 1; } return; }
       var e = it.o.e, x = Math.round(e.x) - cx, y = Math.round(e.y) - cy; if (e.team === 'm') drawMon(it.o, x, y); else drawChar(it.o, x, y);
     });
     if (p.engaged && t && !t.dead) { var ax = Math.round(t.x - cx), ay = Math.round(t.y - cy - R3.headH(t) - 14 + Math.sin(g.t * 6) * 3); for (var q = 0; q < 8; q++) { ctx.fillStyle = '#300808'; ctx.fillRect(ax - (8 - q) - 1, ay + q, (8 - q) * 2 + 3, 1); } for (var q2 = 0; q2 < 7; q2++) { ctx.fillStyle = q2 < 2 ? '#ff7050' : '#ff2020'; ctx.fillRect(ax - (7 - q2), ay + q2 + 1, (7 - q2) * 2 + 1, 1); } }

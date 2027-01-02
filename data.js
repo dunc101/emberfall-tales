@@ -87,6 +87,7 @@ ED.trusts = [
   { id: 'mage', n: 'Corvin Ashe', job: 'BLM', role: 'Mage', tip: 'Mage: big magic damage. Casts Fire and Blizzard, and bursts after skillchains.', hp: [40, 12], mp: [45, 12], atk: [1, 0.6], def: [1, 0.5], delay: 3.6, wdmg: 3, col: '#a070e0' },
   { id: 'ranger', n: 'Rook Ashgrove', job: 'RNG', role: 'Damage', tip: 'Damage dealer: shoots arrows from a distance and uses Piercing Shot.', hp: [50, 16], mp: [0, 0], atk: [3, 1.3], def: [2, 0.8], delay: 3.0, wdmg: 7, ranged: true, col: '#7fa86a' }
 ];
+ED.oldXpNeed = function (lv) { return Math.round(30 * Math.pow(lv, 1.55)); };
 ED.xpNeed = function (lv) { return Math.round(30 * Math.pow(lv, 1.55)); };
 /* ---- monsters of the new zones. spr = sprite, scale = size, nm = notorious monster, xpm/emb = XP and Ember multipliers, hh = height of the name tag ---- */
 (function () {

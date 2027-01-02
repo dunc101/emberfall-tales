@@ -126,7 +126,7 @@
     var p = this.p; if (p.dead || this.sv.tonics < 1 || p.hp >= p.mhp) return;
     this.sv.tonics--; var h = Math.min(80, p.mhp - p.hp); p.hp += h; this.text(p, '+' + h, '#7f7'); this.log('You use a Herb Tonic and recover ' + h + ' HP.', 'heal');
   };
-  G.inCamp = function () { return !!this.Z.safe; };
+  G.inCamp = function () { var Z = this.Z; return !!Z.safe || !!(Z.hub && dist(this.p, Z.hub) < Z.hub.r * 1.2); };
   G.inCombat = function () { return this.mons.some(function (m) { return !m.dead && Object.keys(m.hate).length > 0; }); };
   G.changeJob = function (main, sub) {
     if (!this.inCamp()) { this.log('You can only change jobs inside the town.', 'sys'); return false; }
@@ -384,8 +384,9 @@
   };
   /* keep everyone out of the pond */
   G.block = function (e) {
-    var Z = this.Z, P = Z.pond, rr = 8, i;
-    if (P) { var a = (e.x - P.x) / P.rx, b = (e.y - P.y) / P.ry, l = Math.hypot(a, b); if (l < 1.0) { if (l < 0.001) { a = 0; b = 1; l = 1; } e.x = P.x + a / l * P.rx * 1.01; e.y = P.y + b / l * P.ry * 1.01; } }
+    var Z = this.Z, rr = 8, i;
+    var lk = Z.lakes || (Z.pond ? [Z.pond] : []); for (var q = 0; q < lk.length; q++) { var P = lk[q], a = (e.x - P.x) / P.rx, b = (e.y - P.y) / P.ry, l = Math.hypot(a, b); if (l < 1.0) { if (l < 0.001) { a = 0; b = 1; l = 1; } e.x = P.x + a / l * P.rx * 1.01; e.y = P.y + b / l * P.ry * 1.01; } }
+    if (Z.sea && e.isPlayer !== undefined) { var s = Z.sea, lim = s.side === 's' ? e.y - (Z.H - s.depth + 20) : s.side === 'n' ? (s.depth - 20) - e.y : s.side === 'e' ? e.x - (Z.W - s.depth + 20) : (s.depth - 20) - e.x; if (lim > 0) { if (s.side === 's') e.y -= lim; else if (s.side === 'n') e.y += lim; else if (s.side === 'e') e.x -= lim; else e.x += lim; } }
     var S = Z.solids || [];
     for (i = 0; i < S.length; i++) {
       var s = S[i];
@@ -479,6 +480,8 @@
   G.monAI = function (m, dt) {
     var t = this.t, d = ED.mons[m.kind], self = this;
     if (m.dead) { if (t >= m.resp) { this.resetMon(m); m.lvl = m.lvl; } return; }
+    /* far from you and not fighting: asleep (the world is big, so only what is near is simulated) */
+    if (!m.hate || !Object.keys(m.hate).length) { if (Math.abs(m.x - this.p.x) > 1700 || Math.abs(m.y - this.p.y) > 1200) return; }
     if (m.asleep > t || m.stun > t) return;
     var party = this.party(), tgt = null, top = 0;
     if (m.vol) Object.keys(m.vol).forEach(function (k) { m.vol[k] = Math.max(0, m.vol[k] - 70 * dt); });
@@ -499,10 +502,10 @@
   };
 
   /* ---------- save ---------- */
-  G.persist = function () { try { if (typeof localStorage !== 'undefined') this.sv.v = 6; localStorage.setItem('emberfall_save_v4', JSON.stringify(this.sv)); } catch (e) { } };
+  G.persist = function () { try { if (typeof localStorage !== 'undefined') this.sv.v = 7; localStorage.setItem('emberfall_save_v4', JSON.stringify(this.sv)); } catch (e) { } };
   /* v1 and v2 saves have the same shape; read once, written back as v3 on the next autosave */
   Game.load = function () { try { var s = localStorage.getItem('emberfall_save_v4') || localStorage.getItem('emberfall_save_v3') || localStorage.getItem('emberfall_save_v2') || localStorage.getItem('emberfall_save_v1'); var o = s ? JSON.parse(s) : null; if (o && (!o.jobs || !ED.jobs[o.main] || !ED.jobs[o.sub])) return null; return o; } catch (e) { return null; } };
 
   var out = { Game: Game, ED: ED };
-  if (typeof module !== 'undefined') { module.exports = out; require('./world.js'); require('./town.js'); require('./items.js'); require('./quests.js'); require('./gear.js'); require('./guide.js'); } else window.Emberfall = out;
+  if (typeof module !== 'undefined') { module.exports = out; require('./world.js'); require('./zones.js'); require('./zonedefs.js'); require('./town.js'); require('./items.js'); require('./quests.js'); require('./gear.js'); require('./guide.js'); } else window.Emberfall = out;
 })();

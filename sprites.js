@@ -147,8 +147,6 @@
     town: { base: ['#3f8f3d', '#4aa046', '#347f36', '#56ac4e'], path: ['#c49a62', '#b58a54', '#d2aa72', '#9a7444'] }
   };
   var COBBLE = ['#8e8a84', '#7e7a74', '#9e9a94', '#6e6a64'].map(hex), MORTAR = hex('#5a564f'), PLAZA = ['#aaa69c', '#9a968c', '#bab6ac', '#8a867c'].map(hex);
-  SP.zoneGfx = {};
-  SP.gfx = function (Z) { return SP.zoneGfx[Z.id] || (SP.zoneGfx[Z.id] = terrain(Z)); };
   /* ---------- the ground of the town: cobbles, lanes, plaza, market tiles, terrace, stairs, river, bridges, crop plots ---------- */
   var TW_STONE = ['#8a8a94', '#6a6a74'].map(hex);
   function townColor(Z, sf, x, y, h, h2, G, DIRT, WAT) {
@@ -166,35 +164,103 @@
       case 'plot': { var rowp = ((y - 1) / 10) | 0; return (y % 10 < 3) ? (x % 6 < 3 ? [92, 168, 70] : [60, 130, 52]) : [110 + (h % 3) * 4, 76, 44]; }
       default: return G[h2 % 13 === 0 ? 3 : h2 % 7 === 0 ? 1 : h2 % 5 === 0 ? 2 : 0];
     }
-  }  function terrain(Z) {
-    var W = Z.W, H = Z.H, c = cv(W, H), g = c.getContext('2d'), im = g.createImageData(W, H), d = im.data, P = Z.pond, bio = Z.biome, pal = PAL[bio];
-    var G = pal.base.map(hex), DIRT = pal.path.map(hex), WAT = ['#2a5aa0', '#3470b8', '#4a8ad0'].map(hex), SAND = ['#d8c890', '#c8b880'].map(hex), ROCK = ['#7a7a84', '#6a6a74', '#8e8e98', '#54545e'].map(hex);
-    var SC = PAL.scorch.base.map(hex), S = Z.scorch, T = bio === 'town', F = Z.fountain || { x: -999, y: -999 };
-    var cave = function (x, y) { if (!S) return false; var dx = (x - S.x) / S.rx, dy = (y - S.y) / S.ry; return dx * dx + dy * dy + (hash(x >> 4, y >> 4) % 100) / 700 < 1; };
-    for (var y = 0; y < H; y++) for (var x = 0; x < W; x++) {
-      var col, h = hash(x, y), h2 = hash(x >> 1, y >> 1), pd = 999, wx = P ? (x - P.x) / P.rx : 9, wy = P ? (y - P.y) / P.ry : 9, wd = wx * wx + wy * wy;
-      if (y < 34 && !T) { var s = ((y + (hash(x >> 3, 0) % 3)) / 5 | 0) % 2; col = y < 3 ? ROCK[2] : y > 29 ? ROCK[3] : (h2 % 9 === 0 ? ROCK[3] : ROCK[s]); if ((x + y * 3) % 23 === 0 && y > 5) col = ROCK[3]; }
-      else if (wd < 1) { col = wd > 0.8 ? WAT[1] : WAT[0]; if (h % 31 === 0) col = WAT[2]; }
-      else if (wd < 1.22) col = SAND[h2 % 3 === 0 ? 1 : 0];
-      else if (bio === 'scorch' || cave(x, y)) { col = SC[h2 % 5 === 0 ? 3 : h2 % 3 === 0 ? 1 : (h % 7 === 0 ? 2 : 0)]; if (bio === 'scorch' && (pd = SP.pdist(Z, x, y)) < 12) col = DIRT[h % 9 === 0 ? 3 : h2 % 4 === 0 ? 1 : 0]; }
-      else if (T) { col = townColor(Z, Z.surf(x, y), x, y, h, h2, G, DIRT, WAT); }      else if ((pd = SP.pdist(Z, x, y)) < 13) { col = DIRT[h % 11 === 0 ? 3 : h2 % 5 === 0 ? 1 : h % 17 === 0 ? 2 : 0]; }
-      else if (pd < 16 && h % 3 === 0) col = DIRT[1];
-      else { col = G[h2 % 13 === 0 ? 3 : h2 % 7 === 0 ? 1 : h2 % 5 === 0 ? 2 : 0]; }
-      var i = (y * W + x) * 4; d[i] = col[0]; d[i + 1] = col[1]; d[i + 2] = col[2]; d[i + 3] = 255;
+  }  /* ---------- terrain (v5): every zone is painted from a function of (x, y), in whole or in 512 px chunks ---------- */
+  var MORE = {
+    swamp: { base: ['#3a5a3a', '#2f4a30', '#46683f', '#294228'], path: ['#7a5a3a', '#6a4a2c', '#8a6a44', '#5a3c22'] },
+    coast: { base: ['#d8c890', '#c8b880', '#e0d0a0', '#bfae78'], path: ['#b89a64', '#a88a54', '#c8aa74', '#987a44'] },
+    snow: { base: ['#e8eef4', '#dde6ee', '#f2f6fa', '#cfd9e3'], path: ['#b8c2cc', '#a8b2bc', '#c8d2dc', '#98a2ac'] },
+    desert: { base: ['#d8b070', '#c8a060', '#e0bc80', '#b8903c'], path: ['#a88040', '#987030', '#b89050', '#886020'] },
+    jungle: { base: ['#1f5a2a', '#286a32', '#184a22', '#317a3c'], path: ['#6a5030', '#5a4020', '#7a6040', '#4a3418'] },
+    farm: { base: ['#5a9a3e', '#63a646', '#4e8c38', '#70b04e'], path: ['#c49a62', '#b58a54', '#d2aa72', '#9a7444'] },
+    salt: { base: ['#eae6dc', '#e0dccf', '#f4f0e6', '#d6d2c4'], path: ['#c8c4b4', '#b8b4a4', '#d8d4c4', '#a8a494'] },
+    crown: { base: ['#2a1c22', '#341f26', '#221619', '#3e2428'], path: ['#6a5050', '#5a4040', '#7a6060', '#4a3030'] },
+    cave: { base: ['#3a3640', '#32303a', '#423e48', '#2a2830'], path: ['#4a4654', '#3e3a48', '#56525e', '#34303c'] },
+    vault: { base: ['#4a5260', '#424a58', '#525a68', '#3a4250'], path: ['#5a6272', '#4e5666', '#666e7e', '#444c5c'] },
+    citadel: { base: ['#221a2e', '#1c1526', '#2a2038', '#161020'], path: ['#3a2e4a', '#30263e', '#463a58', '#261c34'] },
+    moon: { base: ['#2a4a52', '#244248', '#305660', '#1e383e'], path: ['#5a7a80', '#4e6e74', '#688a90', '#426064'] }
+  };
+  Object.keys(MORE).forEach(function (k) { PAL[k] = MORE[k]; });
+  var DEC = {
+    plains: { tuft: ['#2a6a2e', '#6cc45a'], fl: ['#ffffff', '#ffe060', '#ff80b0', '#80b0ff'] }, town: { tuft: ['#2a6a2e', '#6cc45a'], fl: ['#ffffff', '#ffe060', '#ff80b0', '#80b0ff'] }, forest: { tuft: ['#1a4a22', '#4a9a52'], fl: ['#e0c0ff', '#ffe060', '#c0e0ff', '#ffffff'], dens: 1.3 },
+    farm: { tuft: ['#3a7a2e', '#8ad45a'], fl: ['#ffe060', '#ffffff'] }, swamp: { tuft: ['#1c3a20', '#5a8a4a'], fl: ['#c8e0a0', '#a0d0c0'] }, jungle: { tuft: ['#104a1c', '#4aa05a'], fl: ['#ff60a0', '#ffe040', '#c060ff'], dens: 1.5 },
+    snow: { tuft: ['#b8c8d8', '#ffffff'] }, desert: { tuft: ['#a07830', '#e8c880'], st: '#9a8060' }, coast: { tuft: ['#b8a468', '#f0e4b0'], st: '#a89a80' }, salt: { st: '#c4c0b0' },
+    moon: { tuft: ['#183a40', '#70c0b0'], fl: ['#e8f4ff', '#a0d0ff', '#c8a0ff'] }, scorch: { st: '#9a8a8a' }, crown: { st: '#6a5454' }, cave: { st: '#5a566a' }, vault: { st: '#6a7282' }, citadel: { st: '#3a2e4a' }
+  };
+  function vnoise(x, y, s) { var gx = Math.floor(x / s), gy = Math.floor(y / s), fx = x / s - gx, fy = y / s - gy; fx = fx * fx * (3 - 2 * fx); fy = fy * fy * (3 - 2 * fy); var a = hash(gx, gy) / 4294967296, b = hash(gx + 1, gy) / 4294967296, c = hash(gx, gy + 1) / 4294967296, d = hash(gx + 1, gy + 1) / 4294967296; return a + (b - a) * fx + (c - a) * fy + (a - b - c + d) * fx * fy; }
+  /* the road segments of a zone, flat, with the road kind's width */
+  function segsOf(Z) { if (Z._segs) return Z._segs; var s = []; (Z.paths || []).forEach(function (p, k) { for (var i = 0; i < p.length - 1; i++) s.push([p[i][0], p[i][1], p[i + 1][0], p[i + 1][1], k === 0 ? 15 : 11]); }); return (Z._segs = s); }
+  var LAVA = ['#ff6a20', '#ff9a30', '#d84a10'].map(hex), SEA = ['#2a6ab0', '#3a82c8', '#5aa0dc'].map(hex), FOAM = hex('#e8f4ff'), MUD = ['#2f5f6a', '#3a7080'].map(hex);
+  function isSea(Z, wx, wy) { var s = Z.sea; if (!s) return 0; var d = s.side === 's' ? wy - (Z.H - s.depth) : s.side === 'n' ? s.depth - wy : s.side === 'e' ? wx - (Z.W - s.depth) : s.depth - wx; d += Math.sin((s.side === 's' || s.side === 'n' ? wx : wy) * 0.004) * 90 + Math.sin((s.side === 's' || s.side === 'n' ? wx : wy) * 0.011) * 40; return d; }
+  /* paint the rectangle (X0, Y0, w, h) of a zone, sampling every `step` px. Returns a canvas (and a mask of plain ground for the scenery scatter) */
+  function paint(Z, X0, Y0, w, h, step) {
+    step = step || 1; var cw = Math.ceil(w / step), ch = Math.ceil(h / step), c = cv(cw, ch), g = c.getContext('2d'), im = g.createImageData(cw, ch), d = im.data, mask = new Uint8Array(cw * ch);
+    var bio = Z.biome, pal = PAL[bio] || PAL.plains, T = bio === 'town', G = pal.base.map(hex), DIRT = pal.path.map(hex), WAT = ['#2a5aa0', '#3470b8', '#4a8ad0'].map(hex), SAND = ['#d8c890', '#c8b880'].map(hex), P = Z.lakes && Z.lakes.length ? Z.lakes : (Z.pond ? [Z.pond] : []);
+    var segs = segsOf(Z).filter(function (s) { var m = 40; return Math.max(s[0], s[2]) > X0 - m && Math.min(s[0], s[2]) < X0 + w + m && Math.max(s[1], s[3]) > Y0 - m && Math.min(s[1], s[3]) < Y0 + h + m; });
+    var hp = Z.hubPlaza, solidWalls = (Z.solids || []).filter(function (r) { return r.wall && r.x !== undefined; });
+    for (var j = 0; j < ch; j++) for (var i = 0; i < cw; i++) {
+      var x = X0 + i * step, y = Y0 + j * step, col, hh = hash(x, y), h2 = hash(x >> 1, y >> 1), pd = 999, open = 1, k;
+      if (T) { var wd0 = 9; if (P.length) { wd0 = Math.pow((x - P[0].x) / P[0].rx, 2) + Math.pow((y - P[0].y) / P[0].ry, 2); } if (wd0 < 1) col = wd0 > 0.8 ? WAT[1] : (hh % 31 === 0 ? WAT[2] : WAT[0]); else if (wd0 < 1.22) col = SAND[h2 % 3 === 0 ? 1 : 0]; else { var sf = Z.surf(x, y); col = townColor(Z, sf, x, y, hh, h2, G, DIRT, WAT); open = (sf === 'grass' || sf === 'out') ? 1 : 0; } }
+      else {
+        col = null;
+        for (k = 0; k < P.length && !col; k++) { var wd = Math.pow((x - P[k].x) / P[k].rx, 2) + Math.pow((y - P[k].y) / P[k].ry, 2); if (wd < 1) { col = wd > 0.8 ? WAT[1] : (hh % 31 === 0 ? WAT[2] : WAT[0]); open = 0; } else if (wd < 1.22) { col = SAND[h2 % 3 === 0 ? 1 : 0]; open = 0; } }
+        if (!col && Z.sea) { var sd = isSea(Z, x, y); if (sd > 0) { col = sd > 20 ? SEA[(hh % 37 === 0 ? 2 : sd > 260 ? 0 : 1)] : FOAM; open = 0; } else if (sd > -110) { col = SAND[h2 % 3 === 0 ? 1 : 0]; open = 0; } }
+        if (!col) {
+          for (k = 0; k < segs.length; k++) { var s = segs[k], dx = s[2] - s[0], dy = s[3] - s[1], t = Math.max(0, Math.min(1, ((x - s[0]) * dx + (y - s[1]) * dy) / (dx * dx + dy * dy || 1))), dd = Math.hypot(x - s[0] - t * dx, y - s[1] - t * dy) - s[4]; if (dd < pd) pd = dd; }
+          if (hp && Math.hypot(x - hp.x, y - hp.y) < hp.r) { var hr = ((y / 12) | 0), mx = (x + (hr % 2) * 8) % 16 === 0; col = (mx || y % 12 === 0) ? [120, 116, 108] : PLAZA[h2 % 7 === 0 ? 3 : h2 % 3 === 0 ? 1 : 0]; open = 0; }
+          else if (pd < 0) { col = DIRT[hh % 11 === 0 ? 3 : h2 % 5 === 0 ? 1 : hh % 17 === 0 ? 2 : 0]; if (bio === 'swamp' && (y % 8 === 0)) col = DIRT[3]; open = 0; }
+          else if (pd < 3 && hh % 3 === 0) { col = DIRT[1]; open = 0; }
+          else col = baseColor(Z, bio, x, y, G, hh, h2);
+        }
+        if (open && Z.dark === undefined) open = 1;
+      }
+      var o = (j * cw + i) * 4; d[o] = col[0]; d[o + 1] = col[1]; d[o + 2] = col[2]; d[o + 3] = 255; mask[j * cw + i] = open ? 1 : 0;
     }
     g.putImageData(im, 0, 0);
-    seed = 777 + W; var area = W * H / 3.4e6, skip = function (tx, ty) { return (P && ((tx - P.x) / (P.rx * 1.2)) * ((tx - P.x) / (P.rx * 1.2)) + ((ty - P.y) / (P.ry * 1.2)) * ((ty - P.y) / (P.ry * 1.2)) < 1) || cave(tx, ty) || (T && ['grass', 'out'].indexOf(Z.surf(tx, ty)) < 0) || SP.pdist(Z, tx, ty) < 18; };
-    if (bio !== 'scorch') {
-      var tuft = bio === 'forest' ? ['#1a4a22', '#4a9a52'] : ['#2a6a2e', '#6cc45a'];
-      for (var n = 0; n < 5000 * area; n++) { var tx = rnd() * W | 0, ty = 34 + rnd() * (H - 34) | 0; if (skip(tx, ty)) continue; rect(g, tx, ty, 1, 3, tuft[0]); rect(g, tx + 2, ty + 1, 1, 2, tuft[0]); rect(g, tx + 1, ty, 1, 2, tuft[1]); }
-      var fc = bio === 'forest' ? ['#e0c0ff', '#ffe060', '#c0e0ff', '#ffffff'] : ['#ffffff', '#ffe060', '#ff80b0', '#80b0ff'];
-      for (var m = 0; m < (bio === 'forest' ? 200 : 600) * area; m++) { var fx = rnd() * W | 0, fy = 40 + rnd() * (H - 40) | 0; if (skip(fx, fy)) continue; rect(g, fx, fy, 2, 2, fc[m % 4]); rect(g, fx, fy + 2, 1, 2, tuft[0]); }
+    /* walls of towns and dungeons */
+    solidWalls.forEach(function (r) { var rx = (r.x - X0) / step, ry = (r.y - Y0) / step; if (rx > cw || ry > ch || rx + r.w / step < 0 || ry + r.h / step < 0) return; g.save(); g.beginPath(); g.rect(rx, ry, r.w / step, r.h / step); g.clip(); g.scale(1 / step, 1 / step); g.translate(-X0, -Y0); var lite = bio === 'cave' || bio === 'vault' || bio === 'citadel'; for (var yy = r.y; yy < r.y + r.h; yy += 8) for (var xx = r.x; xx < r.x + r.w; xx += 14) { var off = ((yy - r.y) / 8 | 0) % 2 ? 7 : 0, bx = xx - off, c2 = lite ? ['#524e5e', '#46424e', '#5e5a6a'][hash(bx, yy) % 3] : ['#8a8a94', '#7a7a84', '#9a9aa4'][hash(bx, yy) % 3]; rect(g, Math.max(r.x, bx), yy, Math.min(14, r.x + r.w - Math.max(r.x, bx)), Math.min(8, r.y + r.h - yy), c2); rect(g, Math.max(r.x, bx), yy + 7, 14, 1, '#2a2a34'); rect(g, bx, yy, 1, 8, '#2a2a34'); } rect(g, r.x, r.y, r.w, 3, lite ? '#6a667a' : '#b0b0ba'); rect(g, r.x, r.y + r.h - 3, r.w, 3, '#1a1a22'); g.restore(); });
+    if (step === 1) decorate(Z, g, mask, X0, Y0, cw, ch);
+    return c;
+  }
+  /* the plain ground colour of a biome at a point (features such as puddles, ice, fields, lava and dunes live here) */
+  function baseColor(Z, bio, x, y, G, hh, h2) {
+    var c = G[h2 % 13 === 0 ? 3 : h2 % 7 === 0 ? 1 : h2 % 5 === 0 ? 2 : 0], n;
+    switch (bio) {
+      case 'swamp': n = vnoise(x, y, 240); if (n > 0.68) return MUD[hh % 9 === 0 ? 1 : 0]; break;
+      case 'snow': n = vnoise(x, y, 300); if (n > 0.72) return hex(hh % 9 === 0 ? '#d8f0fa' : '#bfe0f0'); break;
+      case 'desert': if (Math.sin((x + y * 0.6) * 0.012 + vnoise(x, y, 400) * 6) > 0.7) return hex('#c4984c'); break;
+      case 'farm': n = vnoise(x, y, 480); if (n > 0.55 && ((x >> 9) + (y >> 9)) % 2 === 0) return (((y >> 3) % 2) ? hex('#8a6a3a') : hex('#6f9a3a')); break;
+      case 'salt': if (x % 150 < 2 || (y + ((x / 150) | 0) * 75) % 150 < 2) return hex('#bdb8a8'); if (vnoise(x, y, 500) > 0.74) return hex('#b8d8e8'); break;
+      case 'scorch': case 'crown': n = vnoise(x, y, 260); if (n > (bio === 'crown' ? 0.74 : 0.82)) return LAVA[hh % 7 === 0 ? 1 : 0]; break;
+      case 'vault': if (x % 64 < 2 || y % 64 < 2) return hex('#30384a'); break;
+      case 'citadel': if ((x % 96 < 2 || y % 96 < 2) && vnoise(x, y, 600) > 0.5) return hex('#7a4ad0'); break;
+      case 'cave': break;
+      case 'moon': if (vnoise(x, y, 200) > 0.78) return hex('#4a8a9a'); break;
     }
-    for (var q = 0; q < 320 * area; q++) { var px2 = rnd() * W | 0, py2 = 40 + rnd() * (H - 40) | 0; if (!T && SP.pdist(Z, px2, py2) < 11) rect(g, px2, py2, 2, 1, bio === 'scorch' ? '#9a8a8a' : '#8a8a8a'); }
-    if (S || bio === 'scorch') for (var k = 0; k < 90 * (bio === 'scorch' ? 3 : 1) * area; k++) { var lx = bio === 'scorch' ? rnd() * W | 0 : S.x - S.rx * 0.9 + rnd() * S.rx * 1.8 | 0, ly = bio === 'scorch' ? 40 + rnd() * (H - 40) | 0 : S.y - S.ry * 0.9 + rnd() * S.ry * 1.8 | 0, len = 6 + rnd() * 16 | 0, dir = rnd() < 0.5; if (bio === 'scorch' && SP.pdist(Z, lx, ly) < 16) continue; for (var s2 = 0; s2 < len; s2++) rect(g, lx + (dir ? s2 : 0), ly + (dir ? 0 : s2) + (s2 % 4 === 0 ? 1 : 0), 1, 1, s2 % 3 ? '#ff7a20' : '#ffc040'); }
-    if (T) (Z.solids || []).forEach(function (r) { if (!r.wall) return; for (var yy = r.y; yy < r.y + r.h; yy += 8) for (var xx = r.x; xx < r.x + r.w; xx += 14) { var off = ((yy - r.y) / 8 | 0) % 2 ? 7 : 0, bx = xx - off, col2 = ['#8a8a94', '#7a7a84', '#9a9aa4'][hash(bx, yy) % 3]; rect(g, Math.max(r.x, bx), yy, Math.min(14, r.x + r.w - Math.max(r.x, bx)), Math.min(8, r.y + r.h - yy), col2); rect(g, Math.max(r.x, bx), yy + 7, 14, 1, '#4a4a54'); rect(g, bx, yy, 1, 8, '#4a4a54'); } rect(g, r.x, r.y, r.w, 3, '#b0b0ba'); rect(g, r.x, r.y + r.h - 3, r.w, 3, '#55555f'); });
-    var out = { ground: c, water: null };
-    if (P) out.water = [0, 1].map(function (f) { var w = cv(P.rx * 2 + 2, P.ry * 2 + 2), wg = w.getContext('2d'); for (var yy = 4; yy < P.ry * 2; yy += 7) for (var xx = (f * 6 + yy * 3) % 22; xx < P.rx * 2; xx += 22) { var ex = (xx - P.rx) / P.rx, ey = (yy - P.ry) / P.ry; if (ex * ex + ey * ey < 0.7) rect(wg, xx, yy, 7, 1, '#9ac8f0'); } return w; });
+    return c;
+  }
+  /* tufts, flowers, pebbles: scattered inside one painted rectangle, the same every time (seeded by where it is) */
+  function decorate(Z, g, mask, X0, Y0, cw, ch) {
+    var bio = Z.biome, D2 = DEC[bio]; if (!D2) return; var s = hash(X0 * 7 + 13, Y0 * 5 + 17) ^ hash(Z.id.length * 31, Z.id.charCodeAt(0)), rr = function () { s = (Math.imul(s, 1664525) + 1013904223) >>> 0; return s / 4294967296; };
+    var area = cw * ch / 3.4e6, dn = D2.dens || 1, i, x, y;
+    if (D2.tuft) for (i = 0; i < 5000 * area * dn; i++) { x = rr() * cw | 0; y = rr() * ch | 0; if (!mask[y * cw + x]) continue; rect(g, x, y, 1, 3, D2.tuft[0]); rect(g, x + 2, y + 1, 1, 2, D2.tuft[0]); rect(g, x + 1, y, 1, 2, D2.tuft[1]); }
+    if (D2.fl) for (i = 0; i < 600 * area * dn; i++) { x = rr() * cw | 0; y = rr() * ch | 0; if (!mask[y * cw + x]) continue; rect(g, x, y, 2, 2, D2.fl[i % D2.fl.length]); rect(g, x, y + 2, 1, 2, D2.tuft ? D2.tuft[0] : '#2a6a2e'); }
+    if (D2.st) for (i = 0; i < 320 * area; i++) { x = rr() * cw | 0; y = rr() * ch | 0; if (mask[y * cw + x]) rect(g, x, y, 2, 1, D2.st); }
+    if (bio === 'scorch' || bio === 'crown') for (i = 0; i < 90 * area * 2; i++) { var lx = rr() * cw | 0, ly = rr() * ch | 0, len = 6 + rr() * 16 | 0, dir = rr() < 0.5; if (!mask[ly * cw + lx]) continue; for (var q = 0; q < len; q++) rect(g, lx + (dir ? q : 0), ly + (dir ? 0 : q) + (q % 4 === 0 ? 1 : 0), 1, 1, q % 3 ? '#ff7a20' : '#ffc040'); }
+  }
+  SP.zoneGfx = {};
+  SP.gfx = function (Z) { return SP.zoneGfx[Z.id] || (SP.zoneGfx[Z.id] = Z.W * Z.H <= 2.6e6 ? whole(Z) : chunked(Z)); };
+  function whole(Z) { return { ground: paint(Z, 0, 0, Z.W, Z.H, 1), chunked: 0, mini: function () { return this.ground; } }; }
+  function chunked(Z) {
+    var S = ED.CHUNK, cache = {}, order = [], out = { chunked: 1, budget: 2, ground: null };
+    out.chunk = function (cx, cy, force) { var key = cx + ',' + cy; if (cache[key]) return cache[key]; if (!force && out.budget <= 0) return null; out.budget--; var x0 = cx * S, y0 = cy * S, c = paint(Z, x0, y0, Math.min(S, Z.W - x0), Math.min(S, Z.H - y0), 1); cache[key] = c; order.push(key); if (order.length > 42) delete cache[order.shift()]; return c; };
+    /* draw the part of the zone in view; a chunk that is not painted yet is filled with the ground colour for a frame or two */
+    out.draw = function (ctx, camx, camy, vw, vh) {
+      out.budget = 2; var c0 = Math.max(0, Math.floor(camx / S)), c1 = Math.min(Math.ceil(Z.W / S) - 1, Math.floor((camx + vw) / S)), r0 = Math.max(0, Math.floor(camy / S)), r1 = Math.min(Math.ceil(Z.H / S) - 1, Math.floor((camy + vh) / S)), base = (PAL[Z.biome] || PAL.plains).base[0];
+      for (var cy = r0; cy <= r1; cy++) for (var cx = c0; cx <= c1; cx++) { var c = out.chunk(cx, cy, false), dx = cx * S - camx, dy = cy * S - camy; if (c) ctx.drawImage(c, dx, dy); else { ctx.fillStyle = base; ctx.fillRect(dx, dy, S, S); } }
+    };
+    /* warm the chunks around a point (called after arriving) */
+    out.warm = function (x, y) { for (var dy = -1; dy <= 1; dy++) for (var dx = -2; dx <= 2; dx++) { var cx = Math.floor(x / S) + dx, cy = Math.floor(y / S) + dy; if (cx >= 0 && cy >= 0 && cx * S < Z.W && cy * S < Z.H) out.chunk(cx, cy, true); } };
+    var mini; out.mini = function () { return mini || (mini = paint(Z, 0, 0, Z.W, Z.H, 16)); };
     return out;
   }
 
@@ -287,6 +353,15 @@
     else if (k === 'sack') { mk(16, 16); disc(g, 8, 10, 6, 5, '#c8a868'); R(5, 3, 6, 3, '#c8a868'); R(5, 5, 6, 1, '#6a4a2a'); }
     else if (k === 'dock') { mk(70, 30); R(4, 8, 62, 12, '#8a5a30'); for (var dk = 4; dk < 66; dk += 6) R(dk, 8, 1, 12, '#5a3a22'); R(4, 8, 62, 2, '#a87a44'); [6, 34, 62].forEach(function (x) { R(x, 4, 3, 22, '#4a3018'); }); R(4, 20, 62, 2, '#4a3018'); }
     else if (k === 'torch') { mk(14, 34); R(6, 10, 3, 22, '#4a3018'); R(4, 8, 7, 4, '#3a3a44'); R(5, 3, 5, 6, '#ff9a30'); R(6, 1, 3, 5, '#ffd860'); }
+    else if (k === 'shrine2') { mk(40, 60); R(8, 50, 24, 7, '#5a5a66'); R(11, 44, 18, 7, '#7a7a88'); R(14, 40, 12, 5, '#9a9aa8'); g.fillStyle = '#7ad8ff'; for (var sy = 0; sy < 22; sy++) { var hw = Math.round(9 * (1 - Math.abs(sy - 11) / 12)); g.fillRect(20 - hw, 18 + sy, hw * 2 + 1, 1); } R(19, 14, 2, 6, '#c8f0ff'); R(17, 24, 2, 8, '#ffffff'); R(10, 46, 4, 2, '#ffb040'); R(26, 46, 4, 2, '#ffb040'); }
+    else if (k === 'ruin') { mk(44, 50); R(4, 16, 8, 32, '#7a7a84'); R(4, 16, 8, 3, '#a0a0aa'); R(30, 24, 8, 24, '#6a6a74'); R(30, 24, 8, 3, '#8a8a94'); R(12, 10, 20, 7, '#8a8a94'); R(10, 44, 26, 4, '#5a5a64'); R(16, 30, 4, 3, '#4a7a4a'); }
+    else if (k === 'chest') { mk(28, 24); R(2, 10, 24, 12, '#8a5a30'); R(2, 6, 24, 6, '#a87a44'); R(2, 6, 24, 2, '#c89a60'); R(12, 12, 4, 5, '#ffd24a'); R(2, 15, 24, 2, '#4a3018'); }
+    else if (k === 'glint') { mk(16, 18); R(7, 2, 2, 14, '#fff2a0'); R(2, 8, 12, 2, '#fff2a0'); R(5, 5, 6, 8, '#ffe060'); R(7, 7, 2, 4, '#ffffff'); }
+    else if (k === 'campfire') { mk(26, 30); R(4, 22, 18, 4, '#4a3018'); R(6, 20, 14, 3, '#6a4624'); R(9, 8, 8, 13, '#ff8a20'); R(11, 3, 4, 10, '#ffd060'); R(12, 10, 2, 8, '#ffffff'); }
+    else if (k === 'cairn') { mk(24, 30); disc(g, 12, 25, 10, 5, '#7a7a84'); disc(g, 12, 18, 7, 4, '#8a8a94'); disc(g, 12, 12, 5, 3, '#9a9aa4'); R(11, 6, 2, 4, '#aab4c0'); }
+    else if (k === 'wreck') { mk(56, 40); R(4, 24, 48, 10, '#6a4624'); R(4, 24, 48, 3, '#8a5a30'); R(26, 2, 3, 26, '#4a3018'); R(14, 8, 14, 12, '#d8c8a0'); R(8, 30, 6, 6, '#4a3018'); R(40, 32, 8, 5, '#4a3018'); }
+    else if (k === 'pillar') { mk(26, 46); R(4, 40, 18, 5, '#5a566a'); R(7, 8, 12, 33, '#6a667a'); R(7, 8, 3, 33, '#8a869a'); R(4, 4, 18, 5, '#7a768a'); }
+    else if (k === 'bones') { mk(30, 16); R(2, 8, 22, 3, '#e8e0d0'); R(4, 4, 3, 10, '#e8e0d0'); R(18, 4, 3, 10, '#e8e0d0'); disc(g, 24, 9, 5, 4, '#f0e8d8'); R(22, 8, 2, 2, '#2a1a1a'); }
     else if (k === 'bush') { mk(26, 18); disc(g, 8, 11, 8, 6, '#2f7a3a'); disc(g, 17, 10, 8, 7, '#3a8a44'); disc(g, 12, 8, 6, 4, '#4aa050'); R(7, 6, 2, 2, '#ff6a8a'); R(16, 5, 2, 2, '#ffd040'); }
     else if (k === 'fenceh') { mk(26, 20); R(0, 6, 26, 2, '#a87a44'); R(0, 12, 26, 2, '#a87a44'); R(1, 2, 4, 16, '#6a4624'); R(1, 2, 4, 2, '#8a5a30'); }
     else if (k === 'fencev') { mk(8, 28); R(1, 0, 6, 28, '#6a4624'); R(1, 0, 2, 28, '#8a5a30'); R(3, 6, 2, 4, '#a87a44'); R(3, 16, 2, 4, '#a87a44'); }

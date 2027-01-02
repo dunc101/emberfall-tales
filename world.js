@@ -118,36 +118,8 @@
       ]
     }
   };
-  /* Ashfield Plains: the first field zone (the old one, now with a gate to town) */
-  var ASH_PATH = ks([[60, 450], [260, 440], [420, 400], [560, 360], [700, 400], [780, 470], [900, 520], [1000, 470], [1100, 450], [1230, 450], [1330, 450]]);
-  ED.zones.ashfield = {
-    id: 'ashfield', name: 'Ashfield Plains', biome: 'plains', W: 1500 * K, H: 900 * K, lvRange: [1, 6], music: 'field', start: { x: 90, y: Math.round(675) },
-    paths: [ASH_PATH, ks([[420, 400], [430, 270], [440, 190]]), ks([[700, 400], [690, 560], [650, 700]]), ks([[900, 520], [940, 300], [920, 240]])],
-    pond: ED.pond,
-    mobs: [{ kind: 'hare', spots: ED.spots.hare }, { kind: 'gnasher', spots: ED.spots.gnasher }, { kind: 'jackal', spots: scatter(8, 41, 500, 300, 2100, 1250, [[90, 675, 400], [1500, 1185, 230]], 120) }, { kind: 'thornjaw', nm: 1, spots: [[2000, 330]] }],
-    landmarks: [{ k: 'shrine', x: 1900, y: 760, label: 'Old Shrine' }, { k: 'standing', x: 1700, y: 520, label: 'Standing Stone' }],
-    gather: [{ id: 'ash_petal1', x: Math.round(300 * K), y: Math.round(260 * K), item: 'sun_petal', n: [1, 2], respawn: 90, label: 'Sunpetal patch' }, { id: 'ash_petal2', x: Math.round(560 * K), y: Math.round(780 * K), item: 'sun_petal', n: [1, 2], respawn: 90, label: 'Sunpetal patch' }, { id: 'ash_petal3', x: Math.round(820 * K), y: Math.round(180 * K), item: 'sun_petal', n: [1, 2], respawn: 90, label: 'Sunpetal patch' }],
-    lines: [{ x: 0, y: 600, w: 40, h: 150, to: 'town', sx: 450, sy: 1170, label: 'West Road: Emberfall' }], solids: []
-  };
-  /* the north gate of the town opens once the Light the Ward quest is done */
+  /* the outdoor zones live in zonedefs.js (v5); the town gates are joined to them there */
   ED.zones.town.lines.push({ x: 1250, y: 0, w: 100, h: 38, to: 'whisper', sx: 1000, sy: 1215, req: 'M2', block: 'The north gate is sealed until the Ashfield ward is lit. Ask Elder Maren for the quest Light the Ward (press J for your quests).', label: 'North Gate: Whisperwood Forest' });
-  ED.zones.whisper = {
-    id: 'whisper', name: 'Whisperwood Forest', biome: 'forest', W: 2000, H: 1300, lvRange: [5, 10], music: 'field', start: { x: 1000, y: 1215 },
-    paths: [[[1000, 1295], [990, 1140], [900, 980], [980, 820], [1150, 700], [1320, 640], [1520, 620], [1720, 610], [1995, 620]], [[900, 980], [640, 940], [420, 820]], [[1150, 700], [1180, 480], [1100, 280]]],
-    pond: { x: 520, y: 360, rx: 120, ry: 60 },
-    mobs: [{ kind: 'moss_imp', spots: scatter(8, 7, 200, 250, 1900, 1150, [[1000, 1215, 260], [520, 360, 200]], 130) }, { kind: 'gloomcap', spots: scatter(7, 11, 200, 250, 1900, 1150, [[1000, 1215, 300], [520, 360, 200]], 130) }, { kind: 'hollow_stag', spots: scatter(6, 19, 400, 250, 1900, 1100, [[1000, 1215, 420], [520, 360, 200]], 150) }, { kind: 'webspinner', spots: scatter(7, 23, 500, 200, 1900, 1000, [[1000, 1215, 520], [520, 360, 200]], 140) }, { kind: 'weaveclaw', nm: 1, spots: [[1500, 330]] }],
-    gather: [{ id: 'wood_moss1', x: 720, y: 760, item: 'whisper_moss', n: [1, 2], respawn: 90, label: 'Whisper moss' }, { id: 'wood_moss2', x: 1400, y: 880, item: 'whisper_moss', n: [1, 2], respawn: 90, label: 'Whisper moss' }, { id: 'wood_moss3', x: 380, y: 520, item: 'whisper_moss', n: [1, 2], respawn: 90, label: 'Whisper moss' }, { id: 'wood_petal1', x: 1650, y: 400, item: 'sun_petal', n: [1, 2], respawn: 90, label: 'Sunpetal patch' }],
-    landmarks: [{ k: 'standing', x: 1250, y: 420, label: 'Moonlit Stone' }],
-    lines: [{ x: 880, y: 1262, w: 240, h: 38, to: 'town', sx: 1300, sy: 112, label: 'South Road: Emberfall' }, { x: 1962, y: 540, w: 38, h: 160, to: 'scorch', sx: 90, sy: 620, req: 'M6', block: 'A wall of webs and ash blocks the pass. Finish chapter 2 of Elder Maren\'s story (Whisperwood) first.', label: 'East Pass: Scorched Pass' }], solids: []
-  };
-  ED.zones.scorch = {
-    id: 'scorch', name: 'Scorched Pass', biome: 'scorch', W: 2000, H: 1200, lvRange: [10, 17], music: 'field', start: { x: 90, y: 620 },
-    paths: [[[0, 620], [300, 600], [600, 650], [900, 600], [1200, 560], [1500, 600], [1800, 600]], [[1500, 600], [1480, 400], [1500, 300]]],
-    mobs: [{ kind: 'ash_wraith', spots: scatter(8, 3, 300, 150, 1800, 1100, [[90, 620, 320]], 130) }, { kind: 'magma_crawler', spots: scatter(7, 5, 400, 150, 1800, 1100, [[90, 620, 400]], 140) }, { kind: 'slag_golem', spots: scatter(5, 9, 700, 150, 1700, 1100, [[90, 620, 600]], 200) }, { kind: 'slagmaw', nm: 1, spots: [[1000, 1000]] }, { kind: 'boss', spots: [[1820, 600]] }],
-    gather: [{ id: 'scorch_shard1', x: 700, y: 300, item: 'ember_shard', n: [1, 2], respawn: 100, label: 'Glowing ember vein' }, { id: 'scorch_shard2', x: 1300, y: 900, item: 'ember_shard', n: [1, 2], respawn: 100, label: 'Glowing ember vein' }],
-    landmarks: [{ k: 'cave', x: 1500, y: 280, label: 'Dark Cave' }],
-    lines: [{ x: 0, y: 540, w: 38, h: 160, to: 'whisper', sx: 1900, sy: 620, label: 'West Pass: Whisperwood' }], solids: []
-  };
   ED.startZone = 'town';
   if (typeof module !== 'undefined') module.exports = ED;
 })();

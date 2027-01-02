@@ -80,15 +80,20 @@
 
   /* ---------- gathering spots (glowing places in a zone, press E) ---------- */
   G.gatherNear = function () {
-    var p = this.p, t = this.t, gs = this.gstate || (this.gstate = {}), best = null, bd = 56;
-    (this.Z.gather || []).forEach(function (s) { var d = Math.hypot(p.x - s.x, p.y - s.y); if (d < bd && !(gs[s.id] > t)) { bd = d; best = s; } });
+    var p = this.p, t = this.t, gs = this.gstate || (this.gstate = {}), best = null, bd = 56, found = this.sv.found || (this.sv.found = {});
+    (this.Z.gather || []).forEach(function (s) { var d = Math.hypot(p.x - s.x, p.y - s.y); if (d < bd && !(gs[s.id] > t) && !(s.night && ED.isDay && ED.isDay())) { bd = d; best = s; } });
+    (this.Z.finds || []).forEach(function (f) { var d = Math.hypot(p.x - f.x, p.y - f.y); if (d < bd && !found[f.id]) { bd = d; best = { id: f.id, x: f.x, y: f.y, find: f, label: f.k === 'chest' ? 'Open the chest' : 'Search the glint' }; } });
     return best;
   };
   G.gatherSpotReady = function (s) { return !((this.gstate || {})[s.id] > this.t); };
+  /* a chest or glint found while exploring: Embers and a useful item, once */
+  G.openFind = function (s) {
+    var f = s.find, lv = (this.Z.lvRange ? (this.Z.lvRange[0] + this.Z.lvRange[1]) / 2 : 5), em = Math.round((12 + lv * 5) * (f.k === 'chest' ? 2 : 1) * (0.8 + Math.random() * 0.5)), pool = f.k === 'chest' ? ['tonic', 'ether', 'hot_pie', 'ember_shard'] : ['tonic', 'sun_petal', 'hare_pelt'], it = pool[Math.floor(Math.random() * pool.length)];
+    (this.sv.found || (this.sv.found = {}))[f.id] = 1; this.addEmbers(em); this.addItem(it, 1); this.log((f.k === 'chest' ? 'You open the chest: ' : 'You find something in the grass: ') + em + ' Embers and ' + ED.items[it].n + '.', 'loot'); this.text(this.p, '+' + em + ' Embers', '#ffb040'); this.emit('gather', this.p, null, null, { id: f.id }); this.sv.nFound = (this.sv.nFound || 0) + 1; return true;
+  };
   G.gather = function (s) {
-    s = s || this.gatherNear(); if (!s) return false; var n = s.n ? s.n[0] + Math.floor(Math.random() * (s.n[1] - s.n[0] + 1)) : 1;
+    s = s || this.gatherNear(); if (!s) return false; if (s.find) return this.openFind(s); var n = s.n ? s.n[0] + Math.floor(Math.random() * (s.n[1] - s.n[0] + 1)) : 1;
     if (!this.addItem(s.item, n)) { this.log('Your bag is full!', 'bad'); return false; }
     (this.gstate || (this.gstate = {}))[s.id] = this.t + (s.respawn || 120);
     this.log('You gather ' + n + ' ' + I[s.item].n + '.', 'loot'); this.text(this.p, '+' + n + ' ' + I[s.item].n, '#e0a8ff'); this.emit('gather', this.p, null, null, { id: s.id }); if (this.questEvent) this.questEvent('gather', s.item); return true;
-  };
-})();
+  };})();
