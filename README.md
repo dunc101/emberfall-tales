@@ -14,6 +14,22 @@ A single-player browser RPG in a 16-bit pixel style: a walled town, shops, quest
 | ![Equipment](docs/still-equipment.jpg) | ![Gear looks](docs/still-gear-looks.jpg) |
 | ![Quest tracker and guide arrow](docs/still-tracker.jpg) | ![World map](docs/still-worldmap.jpg) |
 
+## New in v5: the big expansion
+
+A multi-hour game: start screen and six character slots, five races, 28 map areas (18 places, three dungeons with 13 floors), day and night, weather, Ember Shrines you can warp between, a mount, eight jobs to level 50, 38 main quests in 8 chapters, 52 side quests, crafting, a Bestiary and a New Game+.
+
+| | |
+|---|---|
+| ![Title](docs/still-v5-title.png) | ![Character slots](docs/still-v5-slots.png) |
+| ![Character creator](docs/still-v5-creator.png) | ![World of Emberfall](docs/still-v5-worldmap.png) |
+
+- **Characters:** New Game opens a creator (race, Male/Female body, face, pronouns, skin, hair, eyes, start job, live preview, Random). Six slots with export, import, copy and delete. Every save has a checksum and a backup copy. Your old single save moves into slot 1 on first run.
+- **World:** 18 places plus Stonehollow Mines, the Sunken Vaults and the Citadel of Hush. Ember Shrines save, heal, set your home point and warp (fee by distance). Hearth Recall (L) is a free trip home. A stridebird (R) appears at level 10. A day is 24 minutes. Rain, fog, snow and ash change the fight.
+- **Jobs:** Warrior, White Mage, Black Mage, Thief, plus Paladin, Ranger, Brawler (Focus combos) and Minstrel (song slots), won in quests. About 80 new skills to level 48. Six tiers of gear for every job.
+- **Story:** 38 main quests (the twelve v4 ones keep their ids), 52 side quests, five new Trusts (Wren, Dessa, Bram, Ilsa, Maren), choices that change a few lines, wave fights, repeatable hunts (Brenn's Board, Hush Rifts).
+- **After the story:** 127 crafting recipes at forges, 69 Lost Sparks that grow the Hearth Tree, a Bestiary (B), and the Hearth Tier (New Game+).
+- **Keys added:** R ride, L Hearth Recall, B Bestiary, E at a shrine opens the shrine menu.
+- **Tests:** `node test.js`, `test-world.js` (every place reachable on foot), `test-slots.js`, `test-jobs.js`, `test-balance.js`, `test-quests.js` (plays all 105 quests through the real engine) and `test-craft.js`. Details and limits: `docs/design/v5-build-report.md`.
 ## Run
 Double-click `index.html`. No server, no network, no install (art is in `assets/`, see CREDITS.md). Works from `file://` in any current browser. Progress auto-saves to localStorage (older v1-v3 saves migrate and keep what they can use, plus some Embers). "New game" erases it.
 
