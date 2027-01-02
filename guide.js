@@ -48,7 +48,7 @@
     if (st.t === 'talk' || st.t === 'deliver') {
       var h = npcHome(st.npc); if (!h) return null; if (h.zone === here) { var live = this.npcs.filter(function (n) { return n.npcId === st.npc; })[0]; if (live) { h.x = live.x; h.y = live.y; } } return { zone: h.zone, x: h.x, y: h.y, r: 50, label: h.name };
     }
-    if (st.t === 'explore' || st.t === 'use') return { zone: st.zone, x: st.x, y: st.y, r: st.r || 60, label: st.txt };
+    if (st.t === 'explore' || st.t === 'use' || st.t === 'wave') return { zone: st.zone, x: st.x, y: st.y, r: st.r || 60, label: st.txt };
     if (st.t === 'kill') {
       var ms = monSpots(st.kind), c = cand(ms.map(function (m) { return { zone: m.zone, spots: m.spots, x: m.spots[0] ? m.spots[0][0] : null, y: m.spots[0] ? m.spots[0][1] : null }; })); if (!c) return null;
       if (c.zone === here) { var live2 = this.mons.filter(function (m) { return !m.dead && m.kind === st.kind; }).sort(function (a, b) { return Math.hypot(a.x - from.x, a.y - from.y) - Math.hypot(b.x - from.x, b.y - from.y); })[0]; if (live2) return { zone: here, x: live2.x, y: live2.y, r: 70, label: ED.mons[st.kind].n }; }

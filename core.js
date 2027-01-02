@@ -97,7 +97,7 @@
   };
   G.doSummon = function (id) {
     var def = this.tdef(id); if (this.trusts.length >= 3 || this.trusts.some(function (t) { return t.tid === id; })) return;
-    var t = this.mk({ name: def.n, tid: id, job: def.job, team: 'p', x: this.p.x - 30, y: this.p.y + 20, r: 10, sr: 14, spd: 130, delay: def.delay, wdmg: def.wdmg, hm: id === 'tank' ? 1.7 : 1, ranged: !!def.ranged, selfOnly: id === 'tank' });
+    var t = this.mk({ name: def.n, tid: id, ai: def.as || id, job: def.job, team: 'p', x: this.p.x - 30, y: this.p.y + 20, r: 10, sr: 14, spd: 130, delay: def.delay, wdmg: def.wdmg, hm: (def.as || id) === 'tank' ? 1.7 : 1, ranged: !!def.ranged, selfOnly: (def.as || id) === 'tank' });
     this.setTrustLevel(t, def, this.main().lv); this.trusts.push(t);
     this.log(def.n + ' (' + ED.jobName(def.job) + ') joins the party.', 'sys'); this.emit('summon', t, null, null);
     var nx = this.summonQ.shift(); if (nx) this.summon(nx);
@@ -318,7 +318,7 @@
       if (dst.stolen) this.log('The ' + dst.name + ' has nothing left to steal.', 'info');
       else { dst.stolen = true; if (Math.random() < 0.65) { this.addItem('tonic'); this.log('You steal a Herb Tonic from the ' + dst.name + '!', 'loot'); } else this.log('You fail to steal anything.', 'info'); }
     } else if (a.heal) {
-      var amt = Math.min(dst.mhp - dst.hp, Math.round((a.heal[0] + a.heal[1] * lv) * rnd(0.92, 1.08) * (src.tid === 'tank' ? 0.6 : 1) * (1 + (src.curePct || 0) / 100)));
+      var amt = Math.min(dst.mhp - dst.hp, Math.round((a.heal[0] + a.heal[1] * lv) * rnd(0.92, 1.08) * ((src.ai || src.tid) === 'tank' ? 0.6 : 1) * (1 + (src.curePct || 0) / 100)));
       dst.hp += amt; this.text(dst, '+' + amt, '#7f7'); this.log(nm + ' cast' + (src.isPlayer ? '' : 's') + ' ' + a.n + ' on ' + (dst.isPlayer ? 'you' : dst.name) + ': +' + amt + ' HP.', 'heal');
       this.mons.forEach(function (m) { if (!m.dead && Object.keys(m.hate).length) self.addHate(m, src, amt * 0.6); });
     } else if (id === 'protect') {
@@ -426,7 +426,7 @@
   G.slot = function (e, tg, dt) {
     var p = this.p, ua = Math.atan2(p.y - tg.y, p.x - tg.x);
     if (e.ua == null) e.ua = ua; else if (Math.hypot(p.x - tg.x, p.y - tg.y) > 3) e.ua += Math.atan2(Math.sin(ua - e.ua), Math.cos(ua - e.ua)) * Math.min(1, dt * 2.5);
-    var s = SLOT[e.tid] || [0, 150], d = s[1] === 0 ? tg.r + e.r + 4 : s[1], a = e.ua + s[0];
+    var s = SLOT[e.ai || e.tid] || [0, 150], d = s[1] === 0 ? tg.r + e.r + 4 : s[1], a = e.ua + s[0];
     return { x: tg.x + Math.cos(a) * d, y: tg.y + Math.sin(a) * d };
   };
   G.followSlot = function (e) {
@@ -438,7 +438,7 @@
     var d = dist(e, pos); if (d > trig || (e.sm && d > stop)) { this.moveTo(e, pos.x, pos.y, stop, dt); e.sm = dist(e, pos) > stop; } else e.sm = false;
   };
   G.trustAI = function (e, dt) {
-    var p = this.p, tg = this.partyTarget(), t = this.t, id = e.tid;
+    var p = this.p, tg = this.partyTarget(), t = this.t, id = e.ai || e.tid;
     if (e.dead) return;
     e.tgtv = tg; var mdt = e.cast ? 0 : dt;
     if (id === 'healer') {
@@ -510,5 +510,5 @@
   Game.load = function () { try { var s = localStorage.getItem('emberfall_save_v4') || localStorage.getItem('emberfall_save_v3') || localStorage.getItem('emberfall_save_v2') || localStorage.getItem('emberfall_save_v1'); var o = s ? JSON.parse(s) : null; if (o && (!o.jobs || !ED.jobs[o.main] || !ED.jobs[o.sub])) return null; return o; } catch (e) { return null; } };
 
   var out = { Game: Game, ED: ED };
-  if (typeof module !== 'undefined') { module.exports = out; require('./world.js'); require('./data5.js'); require('./jobs5.js'); require('./races.js'); require('./zones.js'); require('./zonedefs.js'); require('./town.js'); require('./items.js'); require('./quests.js'); require('./gear.js'); require('./guide.js'); require('./world5.js'); require('./combat5.js'); require('./gear5.js'); require('./slots.js'); } else window.Emberfall = out;
+  if (typeof module !== 'undefined') { module.exports = out; require('./world.js'); require('./data5.js'); require('./jobs5.js'); require('./races.js'); require('./zones.js'); require('./zonedefs.js'); require('./town.js'); require('./items.js'); require('./quests.js'); require('./gear.js'); require('./guide.js'); require('./world5.js'); require('./combat5.js'); require('./gear5.js'); require('./slots.js'); require('./quests5.js'); require('./story5.js'); require('./side5.js'); } else window.Emberfall = out;
 })();

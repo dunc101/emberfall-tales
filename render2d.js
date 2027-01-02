@@ -149,7 +149,7 @@
     if (!R3.ready || !e.s) return;
     var s = e.s, d = e.d || e.s, k = e.k, os = ent(s), od = ent(d);
     if (k === 'fire2') k = 'fire'; else if (k === 'cure2' || k === 'cure3') k = 'cure';
-    if (k === 'swing') { if (os) { os.atk = os.atkDur = s.ranged ? 0.72 : (s.isPlayer || s.tid === 'tank' || s.team === 'm' ? 0.42 : 0.5); os.face = [d.x, d.y]; } return; }
+    if (k === 'swing') { if (os) { os.atk = os.atkDur = s.ranged ? 0.72 : (s.isPlayer || (s.ai || s.tid) === 'tank' || s.team === 'm' ? 0.42 : 0.5); os.face = [d.x, d.y]; } return; }
     if (k === 'hit') { if (od) od.hurt = 0.35; burst(d.x, d.y, 20, 7, ['#fff', '#ffe890', '#ffb040'], { sp: 70, up: 40, life: 0.35, s: 2 }); P({ x: d.x, y: d.y + 1, z: 22, life: 0.14, sh: 'glyph', gl: '*', s: 2, col: '#fff' }); return; }
     if (k === 'miss') { burst(d.x, d.y, 18, 4, ['#ccc', '#999'], { sp: 40, up: 15, life: 0.3, s: 1 }); return; }
     if (os && (k in CAST_COL || k === 'provoke' || k === 'flash' || k === 'shieldbash' || k === 'sentinel' || k === 'berserk' || k === 'sneak' || k === 'steal')) { os.rel = 0.34; if (!(ED.abil[e.k] && ED.abil[e.k].kind === 'spell') && k !== 'provoke' && k !== 'flash') { os.cast = 0.45; os.castDur = 0.45; } os.face = [d.x, d.y]; }
@@ -256,7 +256,7 @@
   function disc(cx, cy, rx, ry, col) { ctx.fillStyle = col; rx = Math.max(1, rx); ry = Math.max(1, ry); for (var y = -Math.floor(ry); y <= ry; y++) { var w = Math.round(rx * Math.sqrt(Math.max(0, 1 - y * y / (ry * ry)))); ctx.fillRect(Math.round(cx - w), Math.round(cy + y), w * 2 + 1, 1); } }
 
   /* ---------- entities ---------- */
-  function key(e) { return e.isPlayer ? SP.look(g.lookSpec()) : e.team === 'm' ? e.kind : e.team === 'n' ? e.spr : e.tid; }
+  function key(e) { return e.isPlayer ? SP.look(g.lookSpec()) : e.team === 'm' ? e.kind : e.team === 'n' ? e.spr : (e.ai || e.tid); }
   function dirOf(dx, dy) { return Math.abs(dy) > Math.abs(dx) ? (dy < 0 ? 0 : 2) : (dx < 0 ? 1 : 3); }
   function vis(e) { var o = ents[e.id]; if (!o) o = ents[e.id] = { e: e, dir: 2, hurt: 0, atk: 0, atkDur: 0.45, cast: 0, castDur: 0.45, rel: 0, face: null, lx: e.x, ly: e.y, ph: 0, mv: false, dead: 0, st: Math.random() * 3, born: (e.team === 'p' && !e.isPlayer && R3.ready) ? 0.6 : 0, mode: 'sheathed', mt: 0, lv: 0, lvTot: 1, pv: null, oflash: 0, ofc: null }; return o; }
   function stepEnt(o, dt) {
