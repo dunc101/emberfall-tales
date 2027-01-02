@@ -57,13 +57,13 @@ var P4 = ['tank', 'healer', 'mage', 'ranger'], solo = 0, wins3 = {};
 /* Provoke / Flash: the user jumps to the top of the monster's hate list at once, and the monster turns on them */
 (function () {
   var g = mkGame('WAR', 'WHM', 10, ['tank']), m = g.mons.filter(function (x) { return x.kind === 'gnasher'; })[0], tank = g.trusts[0], p = g.p;
-  g.log = function () { }; p.x = m.x - 20; p.y = m.y; tank.x = m.x + 20; tank.y = m.y; p.tgt = m;
+  g.log = function () { }; m.hp = m.mhp = 1e6; p.x = m.x - 20; p.y = m.y; tank.x = m.x + 20; tank.y = m.y; p.tgt = m;
   g.addHate(m, p, 50); g.addHate(m, tank, 900);
   g.step(0.1, { dx: 0, dy: 0 }); assert.strictEqual(m.tgt, tank, 'tank should hold the monster first');
   assert(g.useAbil(p, 'provoke', m), 'player provoke should work'); g.step(0.1, { dx: 0, dy: 0 });
   assert(g.eh(m, p.id) > g.eh(m, tank.id), 'player is top after Provoke'); assert.strictEqual(m.tgt, p, 'monster turns on the player');
   for (var i = 0; i < 100; i++) g.step(0.1, { dx: 0, dy: 0 });
-  assert(m.hate[p.id] > 0 && (m.vol[p.id] || 0) < 1, 'burst has decayed, lasting enmity stays');
+  assert(m.hate[p.id] > 0 && (m.vol[p.id] || 0) < 1, 'burst has decayed, lasting enmity stays ' + JSON.stringify({ h: m.hate, v: m.vol, dead: m.dead, hp: m.hp, pd: p.dead, ph: p.hp, z: g.zoneId, ph2: g.phase }));
   tank.cds = {}; tank.mp = tank.mmp; assert(g.useAbil(tank, 'flash', m), 'tank flash should work'); g.step(0.1, { dx: 0, dy: 0 });
   assert.strictEqual(m.tgt, tank, 'monster turns on the Paladin after Flash'); console.log('provoke test OK');
 })();
