@@ -14,7 +14,7 @@
   /* fewest exits from one zone to another: a list of { from, to, line } steps, [] if already there, null if no way */
   ED.zonePath = function (from, to) {
     if (from === to) return []; var seen = {}, q = [[from, []]]; seen[from] = 1;
-    while (q.length) { var c = q.shift(); var ex = ED.exitsOf(c[0]); for (var i = 0; i < ex.length; i++) { var e = ex[i]; if (seen[e.to]) continue; seen[e.to] = 1; var p = c[1].concat([e]); if (e.to === to) return p; q.push([e.to, p]); } }
+    while (q.length) { var c = q.shift(); var ex = ED.exitsOf(c[0]); for (var i = 0; i < ex.length; i++) { var e = ex[i]; if (seen[e.to]) continue; if (e.line && e.line.tag === 'short' && e.line.req && ED.curGame && !(ED.curGame.sv.quests[e.line.req] && ED.curGame.sv.quests[e.line.req].done)) continue; seen[e.to] = 1; var p = c[1].concat([e]); if (e.to === to) return p; q.push([e.to, p]); } }
     return null;
   };
 

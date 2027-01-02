@@ -21,6 +21,7 @@
       var fd = { id: d.id + '_' + f, name: d.name + (n > 1 ? ', floor ' + f : ''), biome: d.biome || 'cave', dungeon: 1, dark: 1, size: d.size, lv: d.lv, music: d.music || 'boss', mobs: d.mobs, floorNo: f, floors: n, weather: ['none'], gather: f === 1 ? d.gather : null, nm: f === n ? d.nm : null, lm: f === n ? d.lm : null, shrine: f === 1 ? d.shrine : null, shrineName: d.shrineName, parent: d.id, exits: [] };
       if (f === 1) (d.entrances || []).forEach(function (e) { fd.exits.push({ to: e.to, side: 'p', at: [4, d.size[1] * 0.25], w: 3, label: 'Exit to the surface', tag: e.tag, sx: e.sx, sy: e.sy }); });
       if (f > 1) fd.exits.push({ to: d.id + '_' + (f - 1), side: 'p', at: [4, d.size[1] * 0.25], w: 3, label: 'Stairs up', tag: 'down' });
+      if (f === n) (d.exitsLast || []).forEach(function (e) { fd.exits.push({ to: e.to, side: 'p', at: [d.size[0] - 4, d.size[1] * 0.75], w: 3, label: e.label || 'Exit to the surface', tag: e.tag }); });
       if (f < n) fd.exits.push({ to: d.id + '_' + (f + 1), side: 'p', at: [d.size[0] - 4, d.size[1] * 0.75], w: 3, label: 'Stairs down', tag: 'up' });
       ED.defZone(fd);
     }
@@ -80,7 +81,7 @@
     /* exits */
     (d.exits || []).forEach(function (e) {
       var rc = exitRect(d, e), tgt = e.sx != null && e.sy != null ? { x: e.sx, y: e.sy } : (ED.arrival(e.to, d.id, e.tag) || { x: 200, y: 200 });
-      Z.lines.push({ x: rc.x, y: rc.y, w: rc.w, h: rc.h, to: e.to, sx: Math.round(tgt.x), sy: Math.round(tgt.y), req: e.req, block: e.block, label: e.label || ('To ' + ED.defs_name(e.to)), tag: e.tag, pt: e.side === 'p' ? 1 : 0, ax: rc.ax, ay: rc.ay });
+      Z.lines.push({ x: rc.x, y: rc.y, w: rc.w, h: rc.h, to: e.to, sx: Math.round(tgt.x), sy: Math.round(tgt.y), req: e.req, night: e.night, block: e.block, label: e.label || ('To ' + ED.defs_name(e.to)), tag: e.tag, pt: e.side === 'p' ? 1 : 0, ax: rc.ax, ay: rc.ay });
       avoid.push([rc.ax, rc.ay, 460]);
     });
     Z.start = d.start ? { x: px(d.start[0]), y: px(d.start[1]) } : (Z.lines.length ? { x: Z.lines[0].ax, y: Z.lines[0].ay } : { x: W / 2, y: H / 2 });
@@ -94,6 +95,7 @@
       Z.hub = { x: hx, y: hy, r: HR, name: d.hub.name }; Z.buildings = hb.buildings; Z.npcs = hb.npcs; Z.solids = Z.solids.concat(hb.solids); hb.paths.forEach(function (p) { Z.paths.push(p); });
       avoid.push([hx, hy, HR * 1.5 + 200]); keyPts.push([hx, hy]); Z.hubPlaza = { x: hx, y: hy, r: Math.round(HR * 0.3) };
     }
+    (d.npcs || []).forEach(function (n) { var o = { role: 'quest', spr: 'elder', lines: ['...'], dir: 2 }; for (var k in n) o[k] = n[k]; o.x = px(n.at[0]); o.y = px(n.at[1]); delete o.at; Z.npcs.push(o); }); /* people standing out in the field, at tile positions */
     if (d.shrine) { var sx = px(d.shrine[0]), sy = px(d.shrine[1]); Z.shrine = { id: d.id, x: sx, y: sy, name: d.shrineName || (d.hub ? d.hub.name + ' Shrine' : d.name + ' Shrine') }; avoid.push([sx, sy, 300]); keyPts.push([sx, sy]); Z.landmarks.push({ k: 'shrine2', x: sx, y: sy, label: Z.shrine.name, id: 'shrine' }); }
     /* landmarks you can point at (quests refer to them by id) */
     (d.lm || []).forEach(function (l) { var o = { k: l.k, x: px(l.at[0]), y: px(l.at[1]), label: l.label, id: l.id }; Z.landmarks.push(o); keyPts.push([o.x, o.y]); avoid.push([o.x, o.y, 160]); });
@@ -105,7 +107,7 @@
     /* dungeon floors: rooms joined by doors */
     if (d.dungeon) buildDungeon(d, Z, r);
     /* monsters */
-    var clear = function (x, y) { return !Z.solids.some(function (s) { return s.r !== undefined ? Math.hypot(x - s.cx, y - s.cy) < s.r + 70 : x > s.x - 70 && x < s.x + s.w + 70 && y > s.y - 70 && y < s.y + s.h + 70; }); };
+    var clear = function (x, y) { if ((Z.lakes || []).some(function (P) { return Math.hypot((x - P.x) / P.rx, (y - P.y) / P.ry) < 1.3; })) return false; if (Z.sea) { var sd = Z.sea; if ((sd.side === 's' && y > Z.H - sd.depth - 90) || (sd.side === 'n' && y < sd.depth + 90) || (sd.side === 'e' && x > Z.W - sd.depth - 90) || (sd.side === 'w' && x < sd.depth + 90)) return false; } return !Z.solids.some(function (s) { return s.r !== undefined ? Math.hypot(x - s.cx, y - s.cy) < s.r + 70 : x > s.x - 70 && x < s.x + s.w + 70 && y > s.y - 70 && y < s.y + s.h + 70; }); };
     var area = d.size[0] * d.size[1];
     (d.mobs || []).forEach(function (m) {
       var n = m.n || Math.max(6, Math.min(42, Math.round(area / 950 * (m.w || 1)))), reg = m.r ? [px(m.r[0]), px(m.r[1]), px(m.r[2]), px(m.r[3])] : [300, 300, W - 300, H - 300];

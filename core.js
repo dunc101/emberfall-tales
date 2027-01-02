@@ -7,6 +7,7 @@
   var JOBLIST = Object.keys(ED.jobs);
 
   function Game(save) {
+    ED.curGame = this;
     this.t = 0; this.logs = []; this.fx = []; this.ev = []; this.fxN = 0; this.nid = 1; this.chain = null; this.burst = null;
     this.sv = Game.migrate(save || { jobs: {}, main: 'WAR', sub: 'WHM', gear: {}, inv: { tonic: 1 }, bossKills: 0, fresh: true });
     var sv = this.sv;
@@ -161,9 +162,9 @@
     if (e.isPlayer) { this.defeat(); }
   };
   G.defeat = function () {
-    this.log('You black out... and wake at the home camp.', 'bad');
+    this.log('You black out... and wake at your home point.', 'bad');
     var self = this; this.mons.forEach(function (m) { if (!m.dead) self.resetMon(m); });
-    var p = this.p; p.dead = false; p.hp = p.mhp; p.mp = p.mmp; p.tp = 0; this.setZone('town'); p.tgt = null; p.engaged = false; p.buffs = {}; p.cds = {};
+    var p = this.p; p.dead = false; p.hp = p.mhp; p.mp = p.mmp; p.tp = 0; this.goHome(); p.tgt = null; p.engaged = false; p.buffs = {}; p.cds = {};
     this.trusts = []; this.summonQ = []; this.p.cast = null; this.chain = null; this.burst = null;
   };
   G.monDied = function (m) {
@@ -171,7 +172,7 @@
     m.resp = this.t + (d.boss ? 150 : d.nm ? 300 : 45); this.chain = null;
     if (this.p.tgt === m) this.p.engaged = false;
     this.log('The ' + m.name + ' is defeated.', 'win');
-    if (plv < ED.maxLv) this.gainXp(Math.max(1, Math.round((8 + 3.2 * Math.pow(m.lvl, 1.3)) * (d.xpm || 1) * Math.min(2, Math.max(0.1, 1 + (m.lvl - plv) * 0.3)))));
+    if (plv < ED.maxLv) { var df = m.lvl - plv, fx = df <= -8 ? 0 : df <= -5 ? 0.3 + (df + 7) * 0.1 : df < 0 ? 1 + df * 0.1 : df === 0 ? 1 : Math.min(1.6, 1 + df * 0.2); if (fx > 0) this.gainXp(Math.max(1, Math.round(13 * Math.pow(m.lvl, 0.85) * (d.xpm || 1) * fx))); }
     if (this.questEvent) this.questEvent('kill', m.kind);
     d.drops.forEach(function (dr) { if (Math.random() < dr[1]) self.give(dr[0]); });
     if (d.mats) d.mats.forEach(function (dr) { if (Math.random() < dr[1]) self.give(dr[0]); });
@@ -491,7 +492,7 @@
     if (!tgt) {
       if (m.hp < m.mhp) m.hp = Math.min(m.mhp, m.hp + m.mhp * 0.05 * dt);
       var pl = this.p;
-      if (!pl.dead && dist(pl, m) < d.aggro) { this.addHate(m, pl, 1); this.log('The ' + m.name + ' notices you!', 'bad'); }
+      if (!pl.dead && dist(pl, m) < d.aggro * (this.aggroMul ? this.aggroMul() : 1)) { this.addHate(m, pl, 1); this.log('The ' + m.name + ' notices you!', 'bad'); }
       else if (dist(m, { x: m.hx, y: m.hy }) > 4) this.moveTo(m, m.hx, m.hy, 2, dt);
       return;
     }
@@ -507,5 +508,5 @@
   Game.load = function () { try { var s = localStorage.getItem('emberfall_save_v4') || localStorage.getItem('emberfall_save_v3') || localStorage.getItem('emberfall_save_v2') || localStorage.getItem('emberfall_save_v1'); var o = s ? JSON.parse(s) : null; if (o && (!o.jobs || !ED.jobs[o.main] || !ED.jobs[o.sub])) return null; return o; } catch (e) { return null; } };
 
   var out = { Game: Game, ED: ED };
-  if (typeof module !== 'undefined') { module.exports = out; require('./world.js'); require('./zones.js'); require('./zonedefs.js'); require('./town.js'); require('./items.js'); require('./quests.js'); require('./gear.js'); require('./guide.js'); } else window.Emberfall = out;
+  if (typeof module !== 'undefined') { module.exports = out; require('./world.js'); require('./data5.js'); require('./zones.js'); require('./zonedefs.js'); require('./town.js'); require('./items.js'); require('./quests.js'); require('./gear.js'); require('./guide.js'); require('./world5.js'); } else window.Emberfall = out;
 })();

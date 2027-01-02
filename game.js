@@ -23,7 +23,7 @@
     else if (k === 'f9') { e.preventDefault(); g.targetNearest('mon'); }
     else if (k === 'enter') { e.preventDefault(); talkTarget(); }
     else if (k === 'f') g.engage();
-    else if (k === 'escape') { if (mapOpen()) toggleMap(false); else if (questOpen()) toggleQuest(false); else if (worldOpen()) toggleWorld(false); else if (equipOpen()) toggleEquip(false); else if (invOpen()) toggleInv(false); else if (menuOpen()) toggleMenu(false); else { g.p.engaged = false; g.p.dest = null; g.p.tgt = null; } }
+    else if (k === 'escape') { if (mapOpen()) toggleMap(false); else if (shrineOpen()) toggleShrine(false); else if (questOpen()) toggleQuest(false); else if (worldOpen()) toggleWorld(false); else if (equipOpen()) toggleEquip(false); else if (invOpen()) toggleInv(false); else if (menuOpen()) toggleMenu(false); else { g.p.engaged = false; g.p.dest = null; g.p.tgt = null; } }
     else if (k === 'c') toggleMenu();
     else if (k === 'i') toggleInv();
     else if (k === 'q') toggleEquip();
@@ -31,7 +31,9 @@
     else if (k === 'g') { guideOn = !guideOn; trkSig = ''; g.log('Guide arrow ' + (guideOn ? 'on' : 'off') + '.', 'sys'); }
     else if (k === 'j') toggleQuest();
     else if (k === 'm') toggleMap();
-    else if (k === 'e') { if (!gatherNow()) talkTarget(); }
+    else if (k === 'e') { if (g.shrineNear() && !g.gatherNear()) toggleShrine(true); else if (!gatherNow()) talkTarget(); }
+    else if (k === 'r') g.toggleMount();
+    else if (k === 'l') g.recall();
     else if (k === 'h') g.useTonic();
     else if (k === 'n') { Snd.start(); $('mutebtn').textContent = Snd.toggleMute() ? 'Unmute (N)' : 'Mute (N)'; }
     else if (k === ' ') { e.preventDefault(); wsBest(); }
@@ -152,7 +154,7 @@
 
   /* ---------- town: dialog, shops, zone changes ---------- */
   var talk = null, pendingTalk = null, shopId = null, shopTab = 'buy';
-  function inDialog() { return !!talk || !!shopId; }
+  function inDialog() { return !!talk || !!shopId; } /* the clock stops while you talk or shop */
   function zoneIn(name) {
     var f = $('fade'), z = $('zonename'); f.style.transition = 'none'; f.style.opacity = 1; closeTalk(); closeShop(); pendingTalk = null; hideTip();
     setTimeout(function () { f.style.transition = 'opacity .7s'; f.style.opacity = 0; z.textContent = name; z.style.opacity = 1; setTimeout(function () { z.style.opacity = 0; }, 2400); }, 260);
@@ -269,19 +271,19 @@
   var worldSel = null;
   function worldOpen() { return $('w-world').style.display !== 'none'; }
   function toggleWorld(show) { var on = show === undefined ? !worldOpen() : show; $('w-world').style.display = on ? 'block' : 'none'; if (on) { worldSel = g.zoneId; drawWorld(); worldInfo(); } }
-  function zc(z) { var w = ED.world[z]; return [w.x + w.w / 2, w.y + w.h / 2]; }
+  function zc(z) { var w = ED.world[ED.worldOf(z)]; return [w.x + w.w / 2, w.y + w.h / 2]; }
   function rr(c, x, y, w, h, r) { c.beginPath(); c.moveTo(x + r, y); c.arcTo(x + w, y, x + w, y + h, r); c.arcTo(x + w, y + h, x, y + h, r); c.arcTo(x, y + h, x, y, r); c.arcTo(x, y, x + w, y, r); c.closePath(); }
   function drawWorld() {
-    var cv = $('worldcv'), c = cv.getContext('2d'), vis = g.sv.visited || {}, wp = g.wp || g.waypoint(), i, k; vis[g.zoneId] = 1; g.sv.visited = vis;
+    var cv = $('worldcv'), c = cv.getContext('2d'), vis = g.sv.visited || {}, wp = g.wp || g.waypoint(), i, k; vis[g.zoneId] = 1; vis[ED.worldOf(g.zoneId)] = 1; g.sv.visited = vis;
     var pg = c.createRadialGradient(500, 300, 80, 500, 300, 560); pg.addColorStop(0, '#ecd9a6'); pg.addColorStop(1, '#bf9a5c'); c.fillStyle = pg; c.fillRect(0, 0, 1000, 600);
     var s = 7; for (i = 0; i < 900; i++) { s = (s * 1664525 + 1013904223) >>> 0; c.fillStyle = 'rgba(110,70,30,' + (0.03 + (s % 7) / 120) + ')'; c.fillRect((s >>> 8) % 1000, (s >>> 3) % 600, 1 + s % 3, 1 + (s >>> 5) % 2); }
     c.strokeStyle = '#6a4420'; c.lineWidth = 4; c.strokeRect(10, 10, 980, 580); c.lineWidth = 1.5; c.strokeRect(18, 18, 964, 564);
     c.fillStyle = '#5a3a1c'; c.font = 'italic 22px Georgia, serif'; c.textAlign = 'center'; c.fillText('The Lands of Emberfall', 790, 330); c.font = 'italic 13px Georgia, serif'; c.fillText('click an area for details', 790, 352);
     /* roads between areas (every exit is one road); the tracked quest's route is drawn over them in gold */
-    var drawn = {}; Object.keys(ED.world).forEach(function (z) { ED.exitsOf(z).forEach(function (e) { var key = [z, e.to].sort().join('>'); if (drawn[key]) return; drawn[key] = 1; var a = zc(z), b = zc(e.to); c.strokeStyle = 'rgba(90,50,20,.75)'; c.lineWidth = 3; c.setLineDash([9, 6]); c.beginPath(); c.moveTo(a[0], a[1]); c.lineTo(b[0], b[1]); c.stroke(); c.setLineDash([]); }); });
+    var drawn = {}; Object.keys(ED.world).forEach(function (z) { ED.exitsOf(ED.zoneOfWorld(z)).forEach(function (e) { var w2k = ED.worldOf(e.to); if (w2k === z) return; var key = [z, w2k].sort().join('>'); if (drawn[key]) return; drawn[key] = 1; var a = zc(z), b = zc(w2k); c.strokeStyle = 'rgba(90,50,20,.75)'; c.lineWidth = 3; c.setLineDash([9, 6]); c.beginPath(); c.moveTo(a[0], a[1]); c.lineTo(b[0], b[1]); c.stroke(); c.setLineDash([]); }); });
     if (wp && wp.path && wp.path.length) { c.strokeStyle = '#ffb000'; c.lineWidth = 6; c.setLineDash([2, 9]); c.lineCap = 'round'; c.beginPath(); var f0 = zc(wp.zone); c.moveTo(f0[0], f0[1]); wp.path.forEach(function (e) { var t = zc(e.to); c.lineTo(t[0], t[1]); }); c.stroke(); c.setLineDash([]); c.lineCap = 'butt'; }
     Object.keys(ED.world).forEach(function (z) {
-      var w = ED.world[z], Z = ED.zones[z], seen = !!vis[z]; c.save(); rr(c, w.x, w.y, w.w, w.h, 22); c.clip();
+      var w = ED.world[z], Z = ED.zones[ED.zoneOfWorld(z)], seen = !!vis[z] || !!vis[ED.zoneOfWorld(z)]; c.save(); rr(c, w.x, w.y, w.w, w.h, 22); c.clip();
       if (z === 'town' && seen) { var gf = SP.gfx(Z); c.drawImage(gf.chunked ? gf.mini() : gf.ground, 0, 0, gf.chunked ? gf.mini().width : Z.W, gf.chunked ? gf.mini().height : Z.H, w.x, w.y, w.w, w.h); }
       else { var base = w.shape === 'forest' ? '#3f7a40' : w.shape === 'ash' ? '#6a5256' : w.shape === 'plain' ? '#8fbf62' : '#9aa070'; c.fillStyle = base; c.fillRect(w.x, w.y, w.w, w.h); var q = z.length * 31; for (k = 0; k < 140; k++) { q = (q * 1664525 + 1013904223) >>> 0; var px = w.x + (q % w.w), py = w.y + ((q >>> 9) % w.h); if (w.shape === 'forest') { c.fillStyle = '#255a2a'; c.beginPath(); c.moveTo(px, py - 9); c.lineTo(px + 5, py); c.lineTo(px - 5, py); c.fill(); } else if (w.shape === 'ash') { c.fillStyle = k % 5 ? '#3a2a2e' : '#ff8a30'; c.fillRect(px, py, 3, 2); } else { c.fillStyle = '#6a9a46'; c.fillRect(px, py, 1, 4); } } }
       if (!seen) { c.fillStyle = 'rgba(150,140,120,.82)'; c.fillRect(w.x, w.y, w.w, w.h); c.strokeStyle = 'rgba(90,80,60,.5)'; c.lineWidth = 1; for (k = -w.h; k < w.w; k += 14) { c.beginPath(); c.moveTo(w.x + k, w.y + w.h); c.lineTo(w.x + k + w.h, w.y); c.stroke(); } }
@@ -290,14 +292,14 @@
       c.font = '13px Georgia, serif'; var lv = Z.lvRange ? 'Lv ' + Z.lvRange[0] + '-' + Z.lvRange[1] : 'Safe town'; c.strokeText(lv, w.x + w.w / 2, cy0 + (z === 'town' ? -52 : 18)); c.fillText(lv, w.x + w.w / 2, cy0 + (z === 'town' ? -52 : 18));
     });
     /* exit labels on the roads */
-    c.font = 'italic 12px Georgia, serif'; c.textAlign = 'center'; Object.keys(drawn).forEach(function (key) { var p = key.split('>'), a = zc(p[0]), b = zc(p[1]), l = ED.zones[p[0]].lines.filter(function (l) { return l.to === p[1]; })[0]; if (!l) return; var mx2 = (a[0] + b[0]) / 2, my2 = (a[1] + b[1]) / 2; c.lineWidth = 3; c.strokeStyle = 'rgba(236,217,166,.9)'; c.strokeText(l.label.split(':')[0], mx2, my2); c.fillStyle = '#4a2c12'; c.fillText(l.label.split(':')[0], mx2, my2); });
+    c.font = 'italic 12px Georgia, serif'; c.textAlign = 'center'; Object.keys(drawn).forEach(function (key) { var p = key.split('>'), a = zc(p[0]), b = zc(p[1]), l = ED.zones[ED.zoneOfWorld(p[0])].lines.filter(function (l) { return ED.worldOf(l.to) === p[1]; })[0]; if (!l) return; var mx2 = (a[0] + b[0]) / 2, my2 = (a[1] + b[1]) / 2; c.lineWidth = 3; c.strokeStyle = 'rgba(236,217,166,.9)'; c.strokeText(l.label.split(':')[0], mx2, my2); c.fillStyle = '#4a2c12'; c.fillText(l.label.split(':')[0], mx2, my2); });
     /* you, and the target */
-    var Zc = g.Z, w2 = ED.world[g.zoneId]; if (w2) { var px2 = w2.x + g.p.x / Zc.W * w2.w, py2 = w2.y + g.p.y / Zc.H * w2.h; c.fillStyle = '#fff'; c.beginPath(); c.arc(px2, py2, 7, 0, 6.3); c.fill(); c.fillStyle = '#d82020'; c.beginPath(); c.arc(px2, py2, 4.5, 0, 6.3); c.fill(); c.font = 'bold 12px Georgia, serif'; c.fillStyle = '#fff'; c.strokeStyle = '#000'; c.lineWidth = 3; c.strokeText('You', px2, py2 - 12); c.fillText('You', px2, py2 - 12); }
-    if (wp && wp.target && ED.world[wp.target.zone]) { var tw = ED.world[wp.target.zone], tz = ED.zones[wp.target.zone], tx = tw.x + wp.target.x / tz.W * tw.w, ty = tw.y + wp.target.y / tz.H * tw.h, sz = 11 + 3 * Math.sin(g.t * 5); c.fillStyle = '#ffd24a'; c.strokeStyle = '#2a1a05'; c.lineWidth = 2; c.beginPath(); c.moveTo(tx, ty - sz); c.lineTo(tx + sz, ty); c.lineTo(tx, ty + sz); c.lineTo(tx - sz, ty); c.closePath(); c.stroke(); c.fill(); c.font = 'bold 12px Georgia, serif'; c.fillStyle = '#fff2c8'; c.lineWidth = 3.5; c.strokeStyle = '#000'; c.strokeText(wp.target.label, tx, ty - sz - 6); c.fillText(wp.target.label, tx, ty - sz - 6); }
+    var Zc = g.Z, w2 = ED.world[ED.worldOf(g.zoneId)]; if (w2) { var px2 = w2.x + g.p.x / Zc.W * w2.w, py2 = w2.y + g.p.y / Zc.H * w2.h; c.fillStyle = '#fff'; c.beginPath(); c.arc(px2, py2, 7, 0, 6.3); c.fill(); c.fillStyle = '#d82020'; c.beginPath(); c.arc(px2, py2, 4.5, 0, 6.3); c.fill(); c.font = 'bold 12px Georgia, serif'; c.fillStyle = '#fff'; c.strokeStyle = '#000'; c.lineWidth = 3; c.strokeText('You', px2, py2 - 12); c.fillText('You', px2, py2 - 12); }
+    if (wp && wp.target && ED.world[ED.worldOf(wp.target.zone)]) { var tw = ED.world[ED.worldOf(wp.target.zone)], tz = ED.zones[wp.target.zone], tx = tw.x + wp.target.x / tz.W * tw.w, ty = tw.y + wp.target.y / tz.H * tw.h, sz = 11 + 3 * Math.sin(g.t * 5); c.fillStyle = '#ffd24a'; c.strokeStyle = '#2a1a05'; c.lineWidth = 2; c.beginPath(); c.moveTo(tx, ty - sz); c.lineTo(tx + sz, ty); c.lineTo(tx, ty + sz); c.lineTo(tx - sz, ty); c.closePath(); c.stroke(); c.fill(); c.font = 'bold 12px Georgia, serif'; c.fillStyle = '#fff2c8'; c.lineWidth = 3.5; c.strokeStyle = '#000'; c.strokeText(wp.target.label, tx, ty - sz - 6); c.fillText(wp.target.label, tx, ty - sz - 6); }
     $('worldhint').textContent = wp ? 'Tracking: ' + ED.quests[wp.quest].n : 'No quest tracked (open the quest log, J)';
   }
   function worldInfo() {
-    var z = worldSel, Z = ED.zones[z], seen = !!(g.sv.visited || {})[z], out;
+    var z = worldSel, Z = ED.zones[ED.zoneOfWorld(z)], seen = !!(g.sv.visited || {})[z] || !!(g.sv.visited || {})[ED.zoneOfWorld(z)], out;
     if (!seen) out = '<h3>Unexplored</h3><div class="sub">' + (Z.lvRange ? 'Level ' + Z.lvRange[0] + '-' + Z.lvRange[1] + '. ' : '') + 'Go there to reveal it.</div>';
     else {
       out = '<h3>' + Z.name + '</h3><div class="sub">' + (Z.lvRange ? 'Level ' + Z.lvRange[0] + '-' + Z.lvRange[1] : 'Safe town') + '</div>';
@@ -311,6 +313,21 @@
   }
   $('worldcv').addEventListener('click', function (e) { var r = this.getBoundingClientRect(), x = (e.clientX - r.left) * 1000 / r.width, y = (e.clientY - r.top) * 600 / r.height; Object.keys(ED.world).forEach(function (z) { var w = ED.world[z]; if (x >= w.x && x <= w.x + w.w && y >= w.y && y <= w.y + w.h) { worldSel = z; drawWorld(); worldInfo(); Snd.play('click'); } }); });
   $('worldclose').onclick = function () { toggleWorld(false); }; $('worldbtn').onclick = function () { toggleWorld(); };
+  /* ---------- Ember Shrine window (E near a shrine), clock readout, ride and recall keys ---------- */
+  function shrineOpen() { return $('w-shrine').style.display !== 'none'; }
+  function toggleShrine(show) { var on = show === undefined ? !shrineOpen() : show; $('w-shrine').style.display = on ? 'block' : 'none'; if (on) renderShrine(); }
+  function renderShrine() {
+    var s = g.shrineNear(), o = ''; if (!s) { toggleShrine(false); return; } $('shrinename').textContent = s.name;
+    o += '<button data-a="rest">Rest and save' + (g.isNight() ? ' (stay until morning)' : '') + '</button><button data-a="home">' + (g.sv.home === s.id ? 'This is your home point' : 'Set home point here (you wake here after a defeat)') + '</button>';
+    var list = g.shrineList().filter(function (x) { return x.id !== g.zoneId; });
+    o += '<div class="sub">Warp to an attuned shrine' + (g.main().lv < 1 ? '' : ' (you have ' + g.sv.embers + ' Embers)') + '</div>';
+    o += list.length ? list.map(function (x) { return '<button data-a="warp" data-z="' + x.id + '">' + x.name + ' <span style="float:right;color:#ffd24a">' + x.fee + ' Embers</span></button>'; }).join('') : '<div class="sub">No other shrines yet. Walk to a camp or town to attune it.</div>';
+    $('shrinebody').innerHTML = o;
+  }
+  $('shrinebody').addEventListener('click', function (e) { var b = e.target.closest('button'); if (!b) return; var a = b.getAttribute('data-a'); if (a === 'rest') { g.shrineRest(true); renderShrine(); } else if (a === 'home') { g.setHome(); renderShrine(); } else if (a === 'warp') { if (g.warp(b.getAttribute('data-z'))) toggleShrine(false); } });
+  $('shrineclose').onclick = function () { toggleShrine(false); };
+  var clkSig = ''; function wk0() { return g.weather && g.weather.kind || ''; }
+  function clockHud() { var sig = '' + '|' + (g.p.mounted ? 1 : 0) + '|' + (g.warping ? 1 : 0); var ph = ED.phase(g.sv.clock); sig = ED.clockText(g.sv.clock) + ph + wk0() + (g.p.mounted ? 'm' : '') + (g.warping ? 'w' : ''); if (sig === clkSig) return; clkSig = sig; $('clockhud').textContent = ED.clockText(g.sv.clock) + ' ' + ph + (wk0() && wk0() !== 'clear' && wk0() !== 'none' ? ', ' + wk0() : '') + (g.p.mounted ? ' | riding' : '') + (g.warping ? ' | warping...' : ''); }
   /* ---------- panels ---------- */
   var jobOpts = Object.keys(ED.jobs).map(function (j) { return '<option value="' + j + '">' + ED.jobs[j].n + '</option>'; }).join('');
   $('mainsel').innerHTML = jobOpts; $('subsel').innerHTML = jobOpts;
@@ -560,7 +577,7 @@
   var shot = (params.match(/shot=(\w+)/) || [])[1], at = params.indexOf('autotest') >= 0, atState = 0, shotN = 0;
   function sim(dt, render) {
     if (!frozen) {
-      var dlg = inDialog(); if (dlg) g.p.dest = null; if (pendingTalk) { if (Math.hypot(g.p.x - pendingTalk.x, g.p.y - pendingTalk.y) < 58) { var pn = pendingTalk; pendingTalk = null; g.p.dest = null; openTalk(pn); } else if (!g.p.dest) pendingTalk = null; }
+      var dlg = inDialog(); g.clockPause = dlg || shrineOpen(); if (dlg) g.p.dest = null; if (pendingTalk) { if (Math.hypot(g.p.x - pendingTalk.x, g.p.y - pendingTalk.y) < 58) { var pn = pendingTalk; pendingTalk = null; g.p.dest = null; openTalk(pn); } else if (!g.p.dest) pendingTalk = null; }
       var kx = dlg ? 0 : (keys.d || keys.arrowright ? 1 : 0) - (keys.a || keys.arrowleft ? 1 : 0), ky = dlg ? 0 : (keys.w || keys.arrowup ? 1 : 0) - (keys.s || keys.arrowdown ? 1 : 0), yw = R3.yaw();
       if (keys.q) R3.rotate(-1.8 * dt); if (keys.e) R3.rotate(1.8 * dt);
       g.step(dt, { dx: Math.cos(yw) * kx - Math.sin(yw) * ky, dy: -Math.sin(yw) * kx - Math.cos(yw) * ky });
@@ -579,7 +596,7 @@
     if (at) for (var j = 0; j < 100 && atState < 2 && !g.p.dead; j++) sim(0.1, false);
     lastDt = dt; musicTick(dt); sim(dt, true);
     if (shot === 'tip' && frozen) { var hb = document.querySelectorAll('.hb')[2], rc = hb ? hb.getBoundingClientRect() : { left: 600, top: 840 }; showTip('x', function () { return skillTip('abil', 'provoke'); }, { clientX: rc.left + 40, clientY: rc.top + 10 }); }
-    if (g.p.engaged !== prevEng) { prevEng = g.p.engaged; banners.push({ e: g.p, txt: prevEng ? 'Engaged' : 'Disengaged', col: prevEng ? '#ff8a50' : '#aab8d8', t: g.t, h: 3.1, life: 1.4 }); } hud(); updatePanels(); renderLog();
+    if (g.p.engaged !== prevEng) { prevEng = g.p.engaged; banners.push({ e: g.p, txt: prevEng ? 'Engaged' : 'Disengaged', col: prevEng ? '#ff8a50' : '#aab8d8', t: g.t, h: 3.1, life: 1.4 }); } hud(); clockHud(); updatePanels(); renderLog(); if (shrineOpen() && !g.shrineNear()) toggleShrine(false);
     requestAnimationFrame(frame);
   }  /* ?autotest : scripted melee fight used by the headless check */
   function autotest() {
@@ -679,7 +696,7 @@
   var demoMon = null;
   /* the recorder calls this once per frame; it also keeps the UI in sync */
   window.__demoReady = function () { return !!R3.ready; };
-  window.__demoStep = function (ms) { var dt = ms / 1000; demoT += dt; demoScript(); lastDt = dt; var dlg = inDialog(); sim(dt, true); hud(); updatePanels(); renderLog(); if (pendingTalk) pendingTalk = null; return +demoT.toFixed(2); };
+  window.__demoStep = function (ms) { var dt = ms / 1000; demoT += dt; demoScript(); lastDt = dt; var dlg = inDialog(); sim(dt, true); hud(); clockHud(); updatePanels(); renderLog(); if (shrineOpen() && !g.shrineNear()) toggleShrine(false); if (pendingTalk) pendingTalk = null; return +demoT.toFixed(2); };
   window.__demoInfo = function () { return { t: demoT, zone: g.zoneId, lv: g.main().lv, embers: g.sv.embers, mons: g.mons.filter(function (m) { return !m.dead; }).length }; };
   requestAnimationFrame(function (n) { last = n; requestAnimationFrame(frame); });
 })();

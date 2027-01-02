@@ -309,8 +309,10 @@
     ctx.globalAlpha = 1;
     if (sh.glow && !e.dead && (mode === 'engaged' || mode === 'drawing')) { var tp = TIP[o.dir], gx = Math.round(x + tp[0]), gy = Math.round(y + tp[1] + bob), pu = 1 + Math.sin(g.t * 7 + o.st) * 0.5; ctx.globalAlpha = 0.28; disc(gx, gy, 5 + pu, 5 + pu, sh.glow); ctx.globalAlpha = 0.6; disc(gx, gy, 3, 3, sh.glow); ctx.globalAlpha = 1; disc(gx, gy, 1, 1, '#ffffff'); }
   }
-  function drawMon(o, x, y) {
-    var e = o.e, def = ED.mons[e.kind], m = SP.mon[def.spr || e.kind], sc = def.scale || 1; if (!m) return; var f = o.mv ? Math.floor(o.ph) % 2 : 0, c = m.fr[f], w = c.width, h = c.height, flip = o.dir === 1, lunge = 0;
+  /* a monster's sprite, recoloured by its tint (hue and saturation of the tint, light of the drawing) */
+  var tcache = {};
+  function monSprite(def, kind) { var base = SP.mon[def.spr || kind]; if (!base || !def.tint) return base; var key = (def.spr || kind) + def.tint; if (tcache[key]) return tcache[key]; return (tcache[key] = { ax: base.ax, ay: base.ay, fr: base.fr.map(function (c) { var n = SP.cv(c.width, c.height), q = n.getContext('2d'); q.drawImage(c, 0, 0); q.globalCompositeOperation = 'color'; q.fillStyle = def.tint; q.fillRect(0, 0, c.width, c.height); q.globalCompositeOperation = 'destination-in'; q.drawImage(c, 0, 0); return n; }) }); }  function drawMon(o, x, y) {
+    var e = o.e, def = ED.mons[e.kind], m = monSprite(def, e.kind), sc = def.scale || 1; if (!m) return; var f = o.mv ? Math.floor(o.ph) % 2 : 0, c = m.fr[f], w = c.width, h = c.height, flip = o.dir === 1, lunge = 0;
     if (o.atk > 0) { var u = 1 - o.atk / o.atkDur; lunge = Math.sin(u * 3.14) * (e.kind === 'boss' ? 12 : 8); }
     var tx = 0, ty = 0; if (lunge && o.face) { var d = Math.hypot(o.face[0] - e.x, o.face[1] - e.y) || 1; tx = (o.face[0] - e.x) / d * lunge; ty = (o.face[1] - e.y) / d * lunge * 0.6; }
     var idle = Math.round(Math.sin(g.t * 3 + o.st) * (e.kind === 'boss' ? 1.2 : 0.8));
@@ -338,6 +340,19 @@
       for (var k = 0; k < 3; k++) { var ph = ((g.t * 1.5 + k / 3) % 1), px = x + L.w / 2 + dirx * (ph - 0.5) * 24, py = y + L.h / 2 + diry * (ph - 0.5) * 24; ctx.globalAlpha = Math.sin(ph * 3.14) * 0.9; ctx.fillStyle = '#fff0b0'; for (var q = 0; q < 6; q++) { if (diry) ctx.fillRect(Math.round(px - 7 + q), Math.round(py + diry * (q < 3 ? q : 6 - q) * -1), 2, 3); else ctx.fillRect(Math.round(px + dirx * -((q < 3 ? q : 6 - q))), Math.round(py - 7 + q * 2), 3, 2); } }
       ctx.globalAlpha = 1;
     });
+  }
+  /* day and night tint, dungeon darkness, weather and the mount, drawn over the world in screen space */
+  var WX = { rain: ['#a8c4ff', 1.0, 9], drizzle: ['#a8c4ff', 0.5, 9], storm: ['#a8c4ff', 1.6, 9], ashfall: ['#ff9a50', 0.9, 2], snow: ['#ffffff', 0.8, 2], flurry: ['#ffffff', 0.6, 2], blizzard: ['#ffffff', 1.8, 3], sandstorm: ['#e0c080', 1.6, 4], fog: null, mist: null, haze: null, heat: null };
+  function atmosphere(cx, cy, W, H) {
+    var Z = g.Z, ph = ED.phase(g.sv.clock || 480), px = Math.round(g.p.x - cx), py = Math.round(g.p.y - cy), a, col, i;
+    if (g.p.mounted) { var bob = Math.abs(Math.sin(g.t * 9)) * 2; ctx.fillStyle = '#000'; ctx.globalAlpha = 0.25; ctx.fillRect(px - 9, py + 4, 18, 3); ctx.globalAlpha = 1; ctx.fillStyle = '#e8b038'; ctx.fillRect(px - 8, py - 2 - bob, 16, 7); ctx.fillRect(px + 6, py - 9 - bob, 4, 8); ctx.fillStyle = '#ff7a30'; ctx.fillRect(px + 10, py - 8 - bob, 4, 2); ctx.fillStyle = '#b07820'; ctx.fillRect(px - 11, py - 4 - bob, 4, 3); ctx.fillRect(px - 5, py + 4 - bob, 2, 5); ctx.fillRect(px + 2, py + 4 + bob - 2, 2, 5); }
+    if (!Z.dungeon) { a = ph === 'night' ? 0.42 : ph === 'dawn' ? 0.16 : ph === 'dusk' ? 0.2 : 0; col = ph === 'night' ? '#0a1238' : ph === 'dawn' ? '#ffb090' : '#ff8a30'; if (a) { ctx.globalAlpha = a; ctx.fillStyle = col; ctx.fillRect(0, 0, W, H); ctx.globalAlpha = 1; } }
+    if (Z.dungeon) { var gr = ctx.createRadialGradient(px, py, 70, px, py, 330); gr.addColorStop(0, 'rgba(4,6,16,0)'); gr.addColorStop(1, 'rgba(4,6,16,0.82)'); ctx.fillStyle = gr; ctx.fillRect(0, 0, W, H); }
+    else if (ph === 'night') { var g2 = ctx.createRadialGradient(px, py, 120, px, py, 460); g2.addColorStop(0, 'rgba(6,10,40,0)'); g2.addColorStop(1, 'rgba(6,10,40,0.35)'); ctx.fillStyle = g2; ctx.fillRect(0, 0, W, H); }
+    var wk = g.weather && g.weather.kind, wx = WX[wk]; if (!Z.dungeon && wk) {
+      if (wk === 'fog' || wk === 'mist' || wk === 'haze' || wk === 'heat') { ctx.globalAlpha = wk === 'fog' ? 0.3 : 0.16; ctx.fillStyle = wk === 'heat' ? '#ffcf90' : '#dfe6f0'; ctx.fillRect(0, 0, W, H); ctx.globalAlpha = 1; }
+      else if (wx) { ctx.fillStyle = wx[0]; var n = Math.round(60 * wx[1]); for (i = 0; i < n; i++) { var sx = (i * 137.5 + g.t * (wx[2] === 9 ? 60 : wx[2] === 4 ? 420 : 30) * (i % 2 ? 1 : 0.8)) % (W + 40), sy = (i * 71.3 + g.t * (wx[2] === 9 ? 520 : wx[2] === 4 ? 40 : 90 + (i % 5) * 20)) % H; if (wx[2] === 9) { ctx.globalAlpha = 0.45; ctx.fillRect(Math.round(W - sx), Math.round(sy), 1, 9); } else { ctx.globalAlpha = 0.7; ctx.fillRect(Math.round(sx), Math.round(sy), wx[2], wx[2]); } } ctx.globalAlpha = 1; if (wk === 'storm' && ((g.t * 0.37) % 6) < 0.12) { ctx.globalAlpha = 0.35; ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, W, H); ctx.globalAlpha = 1; } }
+    }
   }
   R3.frame = function (dt, frozen, skip) {
     if (!R3.ready) { ctx.fillStyle = '#14110f'; ctx.fillRect(0, 0, W, H); ctx.fillStyle = '#ff9a3c'; ctx.font = '12px monospace'; ctx.fillText('Loading Emberfall...', 150, 130); return; }
@@ -385,6 +400,7 @@
     drawLv(cx, cy);
     drawFx();
     ctx.restore();
+    atmosphere(cx, cy, W, H);
     if (scr) { ctx.globalAlpha = 0.45 * (1 - scr.t / scr.life); ctx.fillStyle = scr.col; ctx.fillRect(0, 0, W, H); ctx.globalAlpha = 1; }
     /* soft vignette so the field feels lit */
     ctx.globalAlpha = 0.18; ctx.fillStyle = '#10182a'; ctx.fillRect(0, 0, W, 6); ctx.fillRect(0, H - 6, W, 6); ctx.globalAlpha = 1;
