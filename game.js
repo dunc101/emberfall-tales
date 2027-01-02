@@ -4,7 +4,10 @@
   window.onerror = function (m, s, l) { var e = document.getElementById('err'); e.style.display = 'block'; e.textContent += m + ' (' + l + ')\n'; document.title = 'ERROR ' + m; };
   var $ = function (id) { return document.getElementById(id); };
   var cv = $('cv'), ov = $('ov'), ox = ov.getContext('2d'), VW = ov.width, VH = ov.height;
-  var g = new Game(Game.load());
+  /* which character: the slot chosen on the title screen (kept per tab); tests and shots skip the title and use the old single key */
+  var Sl = ED.Slots, bypass = /shot=|autotest|notitle|demo/.test(location.search), slotId = null, sv0 = null, titleOn = false;
+  if (bypass) sv0 = Game.load(); else { try { Sl.migrateOld(); } catch (e) { } slotId = Sl.active(); var r0 = slotId && Sl.read(slotId); if (r0) { sv0 = r0.sv; if (r0.prev) setTimeout(function () { g.log('The newest save was damaged. Your previous save was loaded.', 'bad'); }, 500); } else { slotId = null; titleOn = true; } }
+  var g = new Game(sv0); if (slotId) g.slotId = slotId; if (titleOn) g.noSave = true;
   window.__game = g;
   var keys = {}, last = performance.now(), rendered = 0, sig = '', hot = [], banners = [], frozen = false;
   var params = location.search, SCL = 2;
@@ -15,6 +18,7 @@
   /* ---------- input ---------- */
   window.addEventListener('keydown', function (e) {
     if (e.target.tagName === 'SELECT') return;
+    if (titleOn) return;
     var k = e.key.toLowerCase(); keys[k] = true;
     if (inDialog()) { if (k === 'enter' || k === ' ' || k === 'e') { e.preventDefault(); if (talk) talkNext(); } else if (k === 'escape') { closeTalk(); closeShop(); } return; }
     if (k === 't') { talkNearest(); return; }
@@ -74,7 +78,7 @@
   $('engbtn').onclick = function () { g.engage(); };
   $('tabbtn').onclick = function () { g.tab(); };
   $('tonbtn').onclick = function () { g.useTonic(); };
-  $('resetbtn').onclick = function () { if (confirm('Erase your save and start over?')) { localStorage.removeItem('emberfall_save_v4'); localStorage.removeItem('emberfall_save_v3'); localStorage.removeItem('emberfall_save_v2'); localStorage.removeItem('emberfall_save_v1'); g.persist = function () { }; location.reload(); } };
+  $('resetbtn').onclick = function () { if (g.inCombat()) { g.log('Finish the fight first.', 'sys'); return; } g.persist(); g.noSave = true; Sl.setActive(null); location.href = location.pathname; };
   window.addEventListener('beforeunload', function () { g.persist(); });
 
   /* ---------- windows: drag, log size, menu ---------- */
@@ -573,6 +577,20 @@
     ox.textAlign = 'left';
   }
 
+  /* ---------- autosave: zone change, level up, quests, job change, every 60 s out of combat; quick save when the tab is hidden ---------- */
+  var asSig = '', asT = 0, asWait = 0;
+  function autosave(dt) {
+    if (titleOn || !g.slotId || g.p.dead || g.warping) return; if (g.inCombat()) { asWait = 5; return; } if (asWait > 0) { asWait -= dt; return; }
+    asT += dt; var qd = 0; for (var k in g.sv.quests) if (g.sv.quests[k] && g.sv.quests[k].done) qd++;
+    var sg = g.zoneId + '|' + g.main().lv + '|' + qd + '|' + g.sv.main + g.sv.sub + '|' + Object.keys(g.sv.quests).length;
+    if (sg !== asSig) { var first = !asSig; asSig = sg; if (!first) { g.persist(); asT = 0; return; } }
+    if (asT >= 60) { asT = 0; g.persist(); }
+  }
+  document.addEventListener('visibilitychange', function () { if (document.hidden && !titleOn && !g.inCombat()) g.persist(); });
+  window.addEventListener('pagehide', function () { if (!titleOn && !g.inCombat()) g.persist(); });
+  var savedEl = document.createElement('div'); savedEl.id = 'savedicon'; savedEl.textContent = 'Saved'; document.body.appendChild(savedEl);
+  function savedIcon() { savedEl.style.opacity = g.savedFlash > 0 ? 1 : 0; }
+  if (titleOn) EmberTitle.show();
   /* ---------- main loop ---------- */
   var shot = (params.match(/shot=(\w+)/) || [])[1], at = params.indexOf('autotest') >= 0, atState = 0, shotN = 0;
   function sim(dt, render) {
@@ -596,7 +614,7 @@
     if (at) for (var j = 0; j < 100 && atState < 2 && !g.p.dead; j++) sim(0.1, false);
     lastDt = dt; musicTick(dt); sim(dt, true);
     if (shot === 'tip' && frozen) { var hb = document.querySelectorAll('.hb')[2], rc = hb ? hb.getBoundingClientRect() : { left: 600, top: 840 }; showTip('x', function () { return skillTip('abil', 'provoke'); }, { clientX: rc.left + 40, clientY: rc.top + 10 }); }
-    if (g.p.engaged !== prevEng) { prevEng = g.p.engaged; banners.push({ e: g.p, txt: prevEng ? 'Engaged' : 'Disengaged', col: prevEng ? '#ff8a50' : '#aab8d8', t: g.t, h: 3.1, life: 1.4 }); } hud(); clockHud(); updatePanels(); renderLog(); if (shrineOpen() && !g.shrineNear()) toggleShrine(false);
+    if (g.p.engaged !== prevEng) { prevEng = g.p.engaged; banners.push({ e: g.p, txt: prevEng ? 'Engaged' : 'Disengaged', col: prevEng ? '#ff8a50' : '#aab8d8', t: g.t, h: 3.1, life: 1.4 }); } hud(); clockHud(); autosave(dt); savedIcon(); updatePanels(); renderLog(); if (shrineOpen() && !g.shrineNear()) toggleShrine(false);
     requestAnimationFrame(frame);
   }  /* ?autotest : scripted melee fight used by the headless check */
   function autotest() {
@@ -696,7 +714,7 @@
   var demoMon = null;
   /* the recorder calls this once per frame; it also keeps the UI in sync */
   window.__demoReady = function () { return !!R3.ready; };
-  window.__demoStep = function (ms) { var dt = ms / 1000; demoT += dt; demoScript(); lastDt = dt; var dlg = inDialog(); sim(dt, true); hud(); clockHud(); updatePanels(); renderLog(); if (shrineOpen() && !g.shrineNear()) toggleShrine(false); if (pendingTalk) pendingTalk = null; return +demoT.toFixed(2); };
+  window.__demoStep = function (ms) { var dt = ms / 1000; demoT += dt; demoScript(); lastDt = dt; var dlg = inDialog(); sim(dt, true); hud(); clockHud(); autosave(dt); savedIcon(); updatePanels(); renderLog(); if (shrineOpen() && !g.shrineNear()) toggleShrine(false); if (pendingTalk) pendingTalk = null; return +demoT.toFixed(2); };
   window.__demoInfo = function () { return { t: demoT, zone: g.zoneId, lv: g.main().lv, embers: g.sv.embers, mons: g.mons.filter(function (m) { return !m.dead; }).length }; };
   requestAnimationFrame(function (n) { last = n; requestAnimationFrame(frame); });
 })();

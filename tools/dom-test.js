@@ -2,7 +2,7 @@
    Usage: node tools/dom-test.js [screenshot.png]   (needs Edge; run it on its own, it opens one browser) */
 const cp = require('child_process'), fs = require('fs'), os = require('os'), path = require('path');
 const edge = process.env.EDGE || 'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe', PORT = 9334, shotPath = process.argv[2];
-const prof = fs.mkdtempSync(path.join(os.tmpdir(), 'emberfall-dom-')), url = 'file:///' + path.resolve(__dirname, '..', 'index.html').replace(/\\/g, '/');
+const prof = fs.mkdtempSync(path.join(os.tmpdir(), 'emberfall-dom-')), url = 'file:///' + path.resolve(__dirname, '..', 'index.html').replace(/\\/g, '/') + '?notitle';
 const proc = cp.spawn(edge, ['--headless=new', '--disable-gpu', '--remote-debugging-port=' + PORT, '--user-data-dir=' + prof, '--window-size=1280,720', '--hide-scrollbars', url], { stdio: 'ignore' });
 const sleep = ms => new Promise(r => setTimeout(r, ms)); let fails = 0;
 const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fails++; };

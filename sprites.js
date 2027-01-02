@@ -30,8 +30,9 @@
       var c = cv(F * fr, F * rows), g = c.getContext('2d');
       layers.forEach(function (l) {
         var im = imgs[l[1]]; if (!im || !im.width) return; var f = im.height / rows, cols = Math.round(im.width / f), src = im;
-        if (l[2] || l[3] != null) {
+        if (l[2] || l[3] != null || l[5]) {
           src = cv(im.width, im.height); var tg = src.getContext('2d'); tg.drawImage(im, 0, 0);
+          if (l[5]) { tg.globalCompositeOperation = 'color'; tg.fillStyle = l[5]; tg.fillRect(0, 0, im.width, im.height); }
           if (l[2]) { tg.globalCompositeOperation = 'multiply'; tg.fillStyle = l[2]; tg.fillRect(0, 0, im.width, im.height); tg.globalCompositeOperation = 'destination-in'; tg.drawImage(im, 0, 0); tg.globalCompositeOperation = 'source-over'; }
           /* l[3], l[4]: keep only the rows y0..y1 of every frame (a tunic is a robe cut off at the hips, a belt is a thin band of it) */
           if (l[3] != null) for (var cr = 0; cr < rows; cr++) for (var cq = 0; cq < cols; cq++) { tg.clearRect(cq * f, cr * f, f, l[3]); tg.clearRect(cq * f, cr * f + l[4], f, f - l[4]); }
@@ -52,10 +53,11 @@
       var sh = SP.sheets[key] = { atk: tpl.atk, stance: tpl.stance, draw: tpl.draw, snd: tpl.snd, glow: tpl.glow };
       ['walk', 'walkw', 'slash', 'spellcast', 'hurt'].forEach(function (a) {
         var P = SP.pool[a] || {}, out = [];
-        function add(p, c, t, y0, y1, dz) { Object.keys(P).forEach(function (path) { if (path.indexOf(p) === 0 && (!c || path.slice(-c.length - 4) === c + '.png')) out.push([P[path] + (dz || 0), path, t || null, y0 == null ? null : y0, y1]); }); }
+        var ch = spec.ch, fem = ch && ch.body === 'female';
+        function add(p, c, t, y0, y1, dz, hue) { if (fem && /\/male\b/.test(p)) { var fp = p.replace(/\/male\b/, '/female'); if (Object.keys(P).some(function (q) { return q.indexOf(fp) === 0; })) p = fp; } Object.keys(P).forEach(function (path) { if (path.indexOf(p) === 0 && (!c || path.slice(-c.length - 4) === c + '.png')) out.push([P[path] + (dz || 0), path, t || null, y0 == null ? null : y0, y1, hue || null]); }); }
         var bo = spec.base && ED.baseOutfit && ED.baseOutfit[spec.base];
-        PLAYER_BASE.forEach(function (p) { add(p); });
-        if (!spec.head && !(bo && bo.hood)) add('hair/plain/adult');
+        if (ch) { var sk = ED.tintOf(ED.skinColor(ch)), ey = ED.tintOf(ED.eyeColors[ch.eyes]), hr = ED.tintOf(ED.hairColor(ch)); add('body/bodies/' + ch.body, null, sk[1], null, null, 0, sk[0]); add('head/heads/human/' + (ch.face === 'soft' ? 'female' : 'male'), null, sk[1], null, null, 0, sk[0]); add('eyes/human/adult/default', null, ey[1], null, null, 0, ey[0]); if (!spec.head && !(bo && bo.hood) && ch.hair.s !== 'bald') add('hair/plain/adult', null, hr[1], ch.hair.s === 'crop' ? 0 : null, ch.hair.s === 'crop' ? 27 : null, 0, hr[0]); } else PLAYER_BASE.forEach(function (p) { add(p); });
+        if (!ch && !spec.head && !(bo && bo.hood)) add('hair/plain/adult');
         /* the base outfit: shows wherever a slot is empty, and has no stats */
         if (bo) {
           if (!spec.feet) add('feet/boots/basic/male', null, bo.shoes);

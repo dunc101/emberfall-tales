@@ -96,7 +96,7 @@
     }
     /* v7 (the big world): new fields with safe defaults; level-up XP is re-based to the new curve so nobody loses or gains a level */
     if (!v0 || v0 < 7) {
-      sv.shrines = sv.shrines || {}; sv.found = sv.found || {}; sv.flags = sv.flags || {}; sv.visited = sv.visited || {}; sv.bestiary = sv.bestiary || {}; sv.sparks = sv.sparks || {}; sv.mount = sv.mount || 0; sv.clock = sv.clock == null ? 8 * 60 : sv.clock; sv.home = sv.home || 'town'; sv.recipes = sv.recipes || {}; sv.titles = sv.titles || {};
+      sv.ch = ED.chNorm(sv.ch); sv.playSec = sv.playSec || 0; sv.shrines = sv.shrines || {}; sv.found = sv.found || {}; sv.flags = sv.flags || {}; sv.visited = sv.visited || {}; sv.bestiary = sv.bestiary || {}; sv.sparks = sv.sparks || {}; sv.mount = sv.mount || 0; sv.clock = sv.clock == null ? 8 * 60 : sv.clock; sv.home = sv.home || 'town'; sv.recipes = sv.recipes || {}; sv.titles = sv.titles || {};
       if (ED.oldXpNeed && !fresh) Object.keys(sv.jobs || {}).forEach(function (k) { var j = sv.jobs[k], o = ED.oldXpNeed(j.lv || 1); if (o > 0 && j.xp > 0) j.xp = Math.round(Math.min(0.99, j.xp / o) * ED.xpNeed(j.lv || 1)); });
       sv.shrines.town = 1; if (sv.zone && !ED.zones[sv.zone]) sv.zone = 'town';
     }

@@ -123,6 +123,7 @@
     var self = this, g = { def: 0, atk: 0, dmg: 0, hp: 0, mp: 0, str: 0, dex: 0, vit: 0, agi: 0, int: 0, mnd: 0, acc: 0, eva: 0, mab: 0, cure: 0, haste: 0, enm: 0, refresh: 0 }, job = this.sv.main, lv = this.main().lv, wep = null, worn = {};
     ED.slots.forEach(function (s) { var it = I[gear[s]]; if (it && ED.canWear(it, job, lv)) { worn[s] = gear[s]; if (s === 'weapon') wep = it; for (var k in g) g[k] += (k === 'dmg' && s !== 'weapon') ? 0 : (it[k] || 0); } });
     var cnt = this.setCounts(worn); Object.keys(cnt).forEach(function (sid) { var S = ED.sets[sid]; if (!S || S.jobs.split(' ').indexOf(job) < 0) return; Object.keys(S.bonus).forEach(function (n) { if (cnt[sid] >= +n) for (var k in S.bonus[n]) g[k] += S.bonus[n][k]; }); });
+    var rc = ED.raceOf(this); if (rc) for (var rk in rc.lean) g[rk] += rc.lean[rk]; /* race lean: a flat add, the same +2 net for every race */
     g.weapon = wep; return g;
   };
   /* everything the player screen and the combat math need, for any gear set (used for hover previews too) */
@@ -187,7 +188,7 @@
   /* gear dropped by monsters: into the bag, auto-equipped only into an empty slot you can use */
   G.compare = function (id) { var it = I[id], cur = this.sv.gear[it.slot], a = this.calcStats(this.sv.gear), g2 = {}; for (var k in this.sv.gear) g2[k] = this.sv.gear[k]; g2[it.slot] = id; var b = this.calcStats(g2); return { a: a, b: b, cur: cur }; };
   /* what the sprite wears: one look per visible slot */
-  G.lookSpec = function (gear, any, job) { var gr = gear || this.sv.gear, spec = {}, self = this; ['weapon', 'sub', 'head', 'body', 'legs', 'feet'].forEach(function (s) { var it = I[gr[s]]; spec[s] = it && it.look && (any || ED.canWear(it, self.sv.main, self.main().lv)) ? it.look : null; }); spec.base = job || this.sv.main; return spec; };
+  G.lookSpec = function (gear, any, job) { var gr = gear || this.sv.gear, spec = {}, self = this; ['weapon', 'sub', 'head', 'body', 'legs', 'feet'].forEach(function (s) { var it = I[gr[s]]; spec[s] = it && it.look && (any || ED.canWear(it, self.sv.main, self.main().lv)) ? it.look : null; }); spec.base = job || this.sv.main; spec.ch = this.sv.ch ? { race: this.sv.ch.race, body: this.sv.ch.body, face: this.sv.ch.face, skin: this.sv.ch.skin, hair: this.sv.ch.hair, eyes: this.sv.ch.eyes } : null; return spec; };
   /* ---------- the starter set for old saves and a quick way for tests ---------- */
   G.giveStarter = function () { var st = freshGear(this.sv.main), gear = this.sv.gear; Object.keys(st).forEach(function (s) { if (!gear[s]) gear[s] = st[s]; }); this.recalc(false); };
 })();

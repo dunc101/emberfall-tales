@@ -147,6 +147,8 @@
   };
   G.hit = function (src, dst, amt, tpGain) {
     if (src.team === 'm' && dst.buffs && dst.buffs.sentinel > this.t) amt *= 0.5;
+    if (src.team === 'm' && dst.isPlayer && this.raceIs('anvil')) amt *= 0.96; /* Forge-hardened */
+    if (src.isPlayer && src.buffs && src.buffs.weak > this.t) amt *= 0.9; /* Weakened after a defeat */
     amt = Math.max(1, Math.round(amt)); dst.hp -= amt;
     if (dst.asleep > this.t) { dst.asleep = 0; this.log(dst.name + ' wakes up.', 'info'); }
     if (dst.team === 'm') this.addHate(dst, src, amt); else dst.hate = {};
@@ -162,9 +164,9 @@
     if (e.isPlayer) { this.defeat(); }
   };
   G.defeat = function () {
-    this.log('You black out... and wake at your home point.', 'bad');
+    var pen = this.sv.embers >= 20 && this.zoneId !== 'town' ? Math.min(200, Math.floor(this.sv.embers * 0.1)) : 0; if (pen) this.sv.embers -= pen; this.log('You black out... and wake at your home point.' + (pen ? ' You lose ' + pen + ' Embers.' : ''), 'bad');
     var self = this; this.mons.forEach(function (m) { if (!m.dead) self.resetMon(m); });
-    var p = this.p; p.dead = false; p.hp = p.mhp; p.mp = p.mmp; p.tp = 0; this.goHome(); p.tgt = null; p.engaged = false; p.buffs = {}; p.cds = {};
+    var p = this.p; p.dead = false; p.hp = p.mhp; p.mp = p.mmp; p.tp = 0; this.goHome(); p.tgt = null; p.engaged = false; p.buffs = { weak: this.t + (pen ? 60 : 0) }; p.cds = {};
     this.trusts = []; this.summonQ = []; this.p.cast = null; this.chain = null; this.burst = null;
   };
   G.monDied = function (m) {
@@ -176,7 +178,7 @@
     if (this.questEvent) this.questEvent('kill', m.kind);
     d.drops.forEach(function (dr) { if (Math.random() < dr[1]) self.give(dr[0]); });
     if (d.mats) d.mats.forEach(function (dr) { if (Math.random() < dr[1]) self.give(dr[0]); });
-    var emb = Math.max(1, Math.round((3 + m.lvl * 2.4) * (d.emb || 1) * rnd(0.8, 1.25))); this.addEmbers(emb); this.text(m, '+' + emb + ' Embers', '#ffd040'); this.log('You find ' + emb + ' Embers.', 'loot');
+    var emb = Math.max(1, Math.round((3 + m.lvl * 2.4) * (d.emb || 1) * rnd(0.8, 1.25) * (this.raceIs('hearth') ? 1.05 : 1))); this.addEmbers(emb); this.text(m, '+' + emb + ' Embers', '#ffd040'); this.log('You find ' + emb + ' Embers.', 'loot');
     if (d.boss) { this.sv.bossKills++; this.log('Cinderlord Orrath crumbles to embers. Emberfall is quiet.', 'level'); }
     this.persist();
   };
@@ -508,5 +510,5 @@
   Game.load = function () { try { var s = localStorage.getItem('emberfall_save_v4') || localStorage.getItem('emberfall_save_v3') || localStorage.getItem('emberfall_save_v2') || localStorage.getItem('emberfall_save_v1'); var o = s ? JSON.parse(s) : null; if (o && (!o.jobs || !ED.jobs[o.main] || !ED.jobs[o.sub])) return null; return o; } catch (e) { return null; } };
 
   var out = { Game: Game, ED: ED };
-  if (typeof module !== 'undefined') { module.exports = out; require('./world.js'); require('./data5.js'); require('./zones.js'); require('./zonedefs.js'); require('./town.js'); require('./items.js'); require('./quests.js'); require('./gear.js'); require('./guide.js'); require('./world5.js'); } else window.Emberfall = out;
+  if (typeof module !== 'undefined') { module.exports = out; require('./world.js'); require('./data5.js'); require('./races.js'); require('./zones.js'); require('./zonedefs.js'); require('./town.js'); require('./items.js'); require('./quests.js'); require('./gear.js'); require('./guide.js'); require('./world5.js'); require('./slots.js'); } else window.Emberfall = out;
 })();

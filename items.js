@@ -92,7 +92,7 @@
     (this.sv.found || (this.sv.found = {}))[f.id] = 1; this.addEmbers(em); this.addItem(it, 1); this.log((f.k === 'chest' ? 'You open the chest: ' : 'You find something in the grass: ') + em + ' Embers and ' + ED.items[it].n + '.', 'loot'); this.text(this.p, '+' + em + ' Embers', '#ffb040'); this.emit('gather', this.p, null, null, { id: f.id }); this.sv.nFound = (this.sv.nFound || 0) + 1; return true;
   };
   G.gather = function (s) {
-    s = s || this.gatherNear(); if (!s) return false; if (s.find) return this.openFind(s); var n = s.n ? s.n[0] + Math.floor(Math.random() * (s.n[1] - s.n[0] + 1)) : 1;
+    s = s || this.gatherNear(); if (!s) return false; if (s.find) return this.openFind(s); var n = s.n ? s.n[0] + Math.floor(Math.random() * (s.n[1] - s.n[0] + 1)) : 1; if (this.raceIs('cinder') && Math.random() < 0.1) n++; /* Coal-sense */
     if (!this.addItem(s.item, n)) { this.log('Your bag is full!', 'bad'); return false; }
     (this.gstate || (this.gstate = {}))[s.id] = this.t + (s.respawn || 120);
     this.log('You gather ' + n + ' ' + I[s.item].n + '.', 'loot'); this.text(this.p, '+' + n + ' ' + I[s.item].n, '#e0a8ff'); this.emit('gather', this.p, null, null, { id: s.id }); if (this.questEvent) this.questEvent('gather', s.item); return true;
