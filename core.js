@@ -105,15 +105,21 @@
 
   /* ---------- commands from the player ---------- */
   G.setTarget = function (m) { if (m && !m.dead) { this.p.tgt = m; } };
-  G.tab = function () {
-    var p = this.p, list = this.mons.filter(function (m) { return !m.dead && dist(m, p) < 450; }).sort(function (a, b) { return dist(a, p) - dist(b, p); });
-    if (!list.length) return;
-    var i = list.indexOf(p.tgt); this.p.tgt = list[(i + 1) % list.length];
+  /* targets: monsters and townsfolk. Tab goes nearest first (back = Shift+Tab); engaged, monsters come first. F8 picks the nearest NPC, F9 the nearest monster. */
+  G.targets = function (kind) {
+    var p = this.p, near = function (e) { return dist(e, p) < 450; }, by = function (a, b) { return dist(a, p) - dist(b, p); };
+    var mons = kind === 'npc' ? [] : this.mons.filter(function (m) { return !m.dead && near(m); }).sort(by), npcs = kind === 'mon' ? [] : this.npcs.filter(near).sort(by);
+    return p.engaged && !kind ? mons.concat(npcs) : mons.concat(npcs).sort(by);
   };
-  G.engage = function () {
+  G.tab = function (back) {
+    var list = this.targets(); if (!list.length) return; var i = list.indexOf(this.p.tgt);
+    this.p.tgt = list[back ? (i <= 0 ? list.length - 1 : i - 1) : (i + 1) % list.length];
+  };
+  G.targetNearest = function (kind) { var list = this.targets(kind); if (!list.length) { this.log(kind === 'npc' ? 'No one is nearby to target.' : 'No monster is nearby to target.', 'sys'); return null; } this.p.tgt = list[0]; return list[0]; };  G.engage = function () {
     var p = this.p;
     if (p.engaged) { p.engaged = false; this.log('You disengage.', 'sys'); return; }
     if (!p.tgt || p.tgt.dead) { this.log('No target selected.', 'sys'); return; }
+    if (p.tgt.team !== 'm') { this.log('You can only engage monsters. Press Enter to talk to ' + p.tgt.name + '.', 'sys'); return; }
     p.engaged = true; this.addHate(p.tgt, p, 1); this.log('You engage the ' + p.tgt.name + '.', 'sys');
   };
   G.useTonic = function () {
@@ -248,6 +254,7 @@
   /* ---------- weapon skills and skillchains ---------- */
   G.useWS = function (src, id, dst) {
     var w = ED.ws[id];
+    if (dst && dst.team === 'n') { if (src.isPlayer) this.log('That is not an enemy.', 'sys'); return false; }
     if (src.tp < 1000 || !dst || dst.dead) { if (src.isPlayer) this.log(src.tp < 1000 ? 'Not enough TP.' : 'No target.', 'sys'); return false; }
     if (dist(src, dst) > (src.ranged ? 210 : src.r + dst.r + 14)) { if (src.isPlayer) this.log('Target is too far away.', 'sys'); return false; }
     var tpm = 1 + (src.tp - 1000) / 2000, sneak = src.buffs.sneak, base = (src.wdmg + this.ea(src)) * w.mod * tpm * rnd(0.9, 1.1) - this.ed(dst) * 0.5;
@@ -278,6 +285,7 @@
     if (src.cast) return say('Already casting.');
     if (a.t === 'enemy') {
       if (!dst || dst.dead) return say('No target.');
+      if (dst.team !== 'm') return say('That is not an enemy.');
       var rng = (a.kind === 'spell') ? 240 : (id === 'steal' || id === 'shieldbash' ? src.r + dst.r + 14 : 260);
       if (dist(src, dst) > rng) return say('Target is out of range.');
     }
@@ -491,7 +499,7 @@
   };
 
   /* ---------- save ---------- */
-  G.persist = function () { try { if (typeof localStorage !== 'undefined') this.sv.v = 4; localStorage.setItem('emberfall_save_v4', JSON.stringify(this.sv)); } catch (e) { } };
+  G.persist = function () { try { if (typeof localStorage !== 'undefined') this.sv.v = 6; localStorage.setItem('emberfall_save_v4', JSON.stringify(this.sv)); } catch (e) { } };
   /* v1 and v2 saves have the same shape; read once, written back as v3 on the next autosave */
   Game.load = function () { try { var s = localStorage.getItem('emberfall_save_v4') || localStorage.getItem('emberfall_save_v3') || localStorage.getItem('emberfall_save_v2') || localStorage.getItem('emberfall_save_v1'); var o = s ? JSON.parse(s) : null; if (o && (!o.jobs || !ED.jobs[o.main] || !ED.jobs[o.sub])) return null; return o; } catch (e) { return null; } };
 

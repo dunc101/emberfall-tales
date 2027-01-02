@@ -8,7 +8,7 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #000; color:
 .wt { font-size: 10px; letter-spacing: 1.5px; text-transform: uppercase; color: #9fb4e8; border-bottom: 1px solid rgba(169, 188, 240, .35); margin: 0 -2px 4px; padding: 0 2px 2px; cursor: move; user-select: none; display: flex; justify-content: space-between; align-items: center; }
 .wb button { padding: 0 6px; margin-left: 3px; line-height: 14px; }
 .sub { color: #8d9bc4; font-size: 11px; }
-#w-target { left: 50%; top: 10px; transform: translateX(-50%); width: 340px; }
+#w-target { left: 50%; bottom: 190px; transform: translateX(-50%); width: 300px; } #w-target.npc { border-color: #4aa8ff; } #w-target .tmk { color: #ffe040; font-weight: 700; } #w-target .tmk.main { color: #ffcc20; text-shadow: 0 0 6px #ff9a30; } #w-target.npc .bar { display: none; }
 #tname { font-weight: 600; }
 #w-log { left: 10px; bottom: 10px; width: 540px; }
 #log { overflow-y: auto; height: 150px; font: 12px/1.4 Consolas, "Lucida Console", monospace; padding-right: 4px; }

@@ -144,8 +144,8 @@
   function freshGear(job) { var o = {}; (ED.starterGear[job] || []).forEach(function (id) { o[I[id].slot] = id; }); return o; }
   var baseMigrate = C.Game.migrate;
   C.Game.migrate = function (sv) {
-    var fresh = sv.fresh, old = !sv.v || sv.v < 5, hadGear = sv.gear && Object.keys(sv.gear).length; sv = baseMigrate(sv);
-    if (!old && sv.v >= 5) return sv;
+    var v0 = sv.v, fresh = sv.fresh, old = !v0 || v0 < 5, hadGear = sv.gear && Object.keys(sv.gear).length; sv = baseMigrate(sv);
+    if (!old) { sv.v = v0; return sv; } /* a v5+ save is already migrated (the base step above resets v to 4) */
     sv.gearBy = sv.gearBy || {}; sv.starter = sv.starter || {}; sv.gearJob = sv.main;
     if (sv.gear.charm) { sv.gear.neck = sv.gear.neck || sv.gear.charm; delete sv.gear.charm; }
     var st = freshGear(sv.main); if (fresh || !hadGear) { sv.gear = st; } else { Object.keys(st).forEach(function (s) { if (!sv.gear[s]) sv.gear[s] = st[s]; }); }

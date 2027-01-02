@@ -49,6 +49,13 @@
     else conv.pages = [this.chat(d)];
     return conv;
   };
+  /* what the Target window says about a person: their trade, and their quest if they have one */
+  G.npcRole = function (n) {
+    var d = n.npc, role = d.role === 'shop' ? ED.shops[d.shop].n : d.role === 'inn' ? 'Inn' : d.role === 'quest' ? 'Quest giver' : /^(Guard|Captain)/.test(d.name) ? 'Guard' : 'Townsperson', q = '', self = this;
+    this.qActiveIds().forEach(function (id) { var st = self.qStep(id); if (!q && st && (st.t === 'talk' || st.t === 'deliver') && st.npc === n.npcId) q = ED.quests[id].n; });
+    if (!q) { var av = this.qAvailable ? this.qAvailable(n.npcId) : []; if (av.length) q = ED.quests[av[0]].n; }
+    return { role: role, quest: q, marker: this.questMarker ? this.questMarker(n) : null };
+  };
   G.chat = function (d) { d.ci = ((d.ci || 0) + 1) % d.lines.length; return d.lines[d.ci]; };
   G.rest = function () {
     var p = this.p; if (!this.spend(ED.innPrice)) { this.log('You do not have enough Embers.', 'sys'); return false; }

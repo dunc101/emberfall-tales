@@ -22,9 +22,11 @@ Double-click `index.html`. No server, no network, no install (art is in `assets/
 |---|---|
 | Left-click ground | Walk there |
 | WASD / arrows | Walk. Cancels click-move |
-| Click a monster / Tab | Target |
-| Double-click monster / F | Engage and walk to it. F again disengages |
-| Click an NPC / T | Talk (name plate, pages, choices) |
+| Click a monster or NPC / Tab | Target. Tab picks the nearest target (monsters first when engaged), Shift+Tab goes back |
+| F8 / F9 | Target the nearest NPC / the nearest monster |
+| Enter or E | Talk to the targeted NPC (you walk up to them first if they are far). Esc clears the target |
+| Double-click monster / F | Engage and walk to it (monsters only). F again disengages |
+| Click an NPC / T | Talk (name plate, pages, choices). You can also target an NPC and press Enter |
 | E or click a glowing spot | Gather |
 | Space | Strongest weapon skill (needs 1000+ TP) |
 | 1-9 | Hotbar (also clickable) |
@@ -79,7 +81,7 @@ Every hotbar skill has a bar. It fills as the skill recharges and shows the seco
 Press F or the Engage button (Skills window; it turns into a glowing Disengage button). Your character draws their weapon (blade and shield, staff glow, or bow) and stands ready. Your name tag turns red-orange with crossed swords, the monster gets a red lock-on ring and arrow, and a banner says Engaged / Disengaged. Disengage, or kill the target, and the weapon is put away. Trusts do the same when they join a fight.
 
 ## XP, levels, enmity
-A purple XP bar sits under your name in the Party window (numbers show XP to the next level). A "+XP" number floats when a monster dies. On level up you flash gold, a pillar of light rises with a ring burst, a LEVEL UP! banner shows, HP and MP refill, and the log lists your stat gains. Provoke and Flash (Paladin) give a big burst of enmity that fades plus a small lasting part, so the user jumps to the top of the monster's list at once. The Target window shows who holds enmity.
+The Target window sits just above the Skills bar (drag it anywhere; hover it for the target keys). A person shows a blue ring and their role and quest, a monster a red ring with HP and enmity. A purple XP bar sits under your name in the Party window (numbers show XP to the next level). A "+XP" number floats when a monster dies. On level up you flash gold, a pillar of light rises with a ring burst, a LEVEL UP! banner shows, HP and MP refill, and the log lists your stat gains. Provoke and Flash (Paladin) give a big burst of enmity that fades plus a small lasting part, so the user jumps to the top of the monster's list at once. The Target window shows who holds enmity.
 
 ## Skill tooltips
 Hover any hotbar skill, a skill in the Menu (C), or a Trust: a panel shows the type, a short blurb, cost, cast, recast, range, enmity and numbers. Locked skills say "Learn at Lv X"; sub job skills are marked.

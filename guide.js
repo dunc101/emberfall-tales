@@ -39,7 +39,7 @@
   G.trackedId = function () { var id = this.sv.track; return id && Q[id] && this.sv.quests[id] && !this.sv.quests[id].done ? id : null; };
   G.setTrack = function (id) {
     if (id && (!Q[id] || !this.sv.quests[id] || this.sv.quests[id].done)) return false;
-    this.sv.track = id || null; if (id) this.log('Tracking: ' + Q[id].n + '.', 'quest'); this.persist(); return true;
+    this.sv.track = id || null; this.log(id ? 'Now tracking: ' + Q[id].n : 'Stopped tracking.', 'quest'); this.persist(); return true;
   };
   /* the step's target as { zone, x, y, r, label } (x, y may be the middle of a monster area) */
   G.stepTarget = function (id) {
@@ -82,7 +82,20 @@
   G.qComplete = function (id) {
     baseComplete.call(this, id); if (this.sv.track === id) { this.sv.track = null; var self = this, nxt = this.qActiveIds().filter(function (k) { return Q[k].kind === 'Story'; })[0] || this.qActiveIds()[0]; if (nxt) this.sv.track = nxt; }
   };
-  /* the zones you have been to (fog on the world map) */
+  /* old saves: the story grew from five quests to twelve. Old M3 (Webs) is now M5, old M4 (Lantern) is M8, old M5 (the boss) is M11, and the quests before them count as done. */
+  var prevMigrate = C.Game.migrate;
+  C.Game.migrate = function (sv) {
+    var v0 = sv.v, fresh = sv.fresh; sv = prevMigrate(sv);
+    if (!fresh && (!v0 || v0 < 6) && sv.quests) {
+      var o = sv.quests, n = {}, chain = ['M1', 'M2', 'M3', 'M4', 'M5', 'M6', 'M7', 'M8', 'M9', 'M10', 'M11'], upTo = function (id) { chain.slice(0, chain.indexOf(id)).forEach(function (k) { if (!n[k]) n[k] = { done: 1 }; }); };
+      Object.keys(o).forEach(function (k) { if (!/^M\d+$/.test(k)) n[k] = o[k]; });
+      if (o.M1) n.M1 = o.M1; if (o.M2) n.M2 = o.M2;
+      if (o.M3) { n.M5 = o.M3; upTo('M5'); } if (o.M4) { n.M8 = o.M4; upTo('M8'); } if (o.M5) { n.M11 = o.M5; upTo('M11'); }
+      if (o.M3 && !o.M4 && o.M3.done) { n.M6 = n.M6 || undefined; delete n.M6; }
+      sv.quests = n;
+    }
+    sv.v = Math.max(sv.v || 0, 6); return sv;
+  };  /* the zones you have been to (fog on the world map) */
   var baseEnter = G.enterZone;
   G.enterZone = function (id, sx, sy) { baseEnter.call(this, id, sx, sy); (this.sv.visited = this.sv.visited || {})[id] = 1; };
   G.mainStory = function () { return Object.keys(Q).filter(function (k) { return Q[k].kind === 'Story'; }); };
