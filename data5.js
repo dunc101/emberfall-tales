@@ -5,7 +5,8 @@
   ED.maxLv = 50;
   ED.xpNeed = function (lv) { return Math.round(24 * Math.pow(lv, 1.7)); };
   /* stat curves by monster level */
-  function fHP(L) { return 22 + 9 * L + 0.3 * L * L; } function fAtk(L) { return 3 + 1.55 * L + 0.018 * L * L; } function fDef(L) { return 0.4 * L + 0.008 * L * L; }
+  var BA = +(typeof process !== 'undefined' && process.env.BAL_HP || 0.07), BB = +(typeof process !== 'undefined' && process.env.BAL_ATK || 0.02); /* balance knobs: see test-balance.js */
+  function fHP(L) { return (22 + 9 * L + 0.3 * L * L) * (1 + BA * L); } function fAtk(L) { return (3 + 1.55 * L + 0.018 * L * L) * (1 + BB * L); } function fDef(L) { return 0.4 * L + 0.008 * L * L; }
   function lin2(f, a, b, k) { var s = a === b ? (f(a + 1) - f(a - 1)) / 2 : (f(b) - f(a)) / (b - a); return [Math.round((f(a) - s * a) * k * 10) / 10, Math.round(s * k * 100) / 100]; }
   ED.monCurve = { hp: fHP, atk: fAtk, def: fDef };
   /* tiers of material (B's table): ore, hide, cloth, herb */

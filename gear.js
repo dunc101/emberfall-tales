@@ -7,7 +7,7 @@
   ED.statKeys = ['hp', 'mp', 'str', 'dex', 'vit', 'agi', 'int', 'mnd'];
   ED.statNames = { hp: 'HP', mp: 'MP', str: 'STR', dex: 'DEX', vit: 'VIT', agi: 'AGI', int: 'INT', mnd: 'MND', atk: 'Attack', def: 'Defense', acc: 'Accuracy', eva: 'Evasion', mab: 'Magic Attack', dmg: 'Damage', delay: 'Delay', haste: 'Haste', enm: 'Enmity', cure: 'Cure potency', refresh: 'Refresh' };
   /* base stats at level 0 and growth per level, for each job: str dex vit agi int mnd */
-  var BASE = { WAR: [[10, 8, 10, 7, 4, 4], [0.8, 0.5, 0.7, 0.4, 0.2, 0.2]], WHM: [[6, 6, 7, 6, 8, 11], [0.3, 0.4, 0.4, 0.4, 0.5, 0.8]], BLM: [[5, 6, 6, 6, 11, 8], [0.2, 0.4, 0.3, 0.4, 0.8, 0.5]], THF: [[8, 11, 7, 11, 4, 4], [0.5, 0.8, 0.4, 0.8, 0.2, 0.2]] };
+  var BASE = { WAR: [[10, 8, 10, 7, 4, 4], [0.8, 0.5, 0.7, 0.4, 0.2, 0.2]], WHM: [[6, 6, 7, 6, 8, 11], [0.3, 0.4, 0.4, 0.4, 0.5, 0.8]], BLM: [[5, 6, 6, 6, 11, 8], [0.2, 0.4, 0.3, 0.4, 0.8, 0.5]], THF: [[8, 11, 7, 11, 4, 4], [0.5, 0.8, 0.4, 0.8, 0.2, 0.2]], PLD: [[9, 7, 11, 5, 4, 8], [0.7, 0.4, 0.8, 0.3, 0.2, 0.5]], RNG: [[7, 11, 7, 9, 5, 5], [0.5, 0.8, 0.4, 0.6, 0.3, 0.3]], BRL: [[11, 9, 10, 8, 3, 4], [0.8, 0.6, 0.7, 0.5, 0.1, 0.2]], MIN: [[5, 8, 6, 8, 8, 9], [0.2, 0.5, 0.3, 0.5, 0.6, 0.6]] };
   ED.jobStat = function (job, k, lv) { var b = BASE[job], i = ['str', 'dex', 'vit', 'agi', 'int', 'mnd'].indexOf(k); return Math.round(b[0][i] + b[1][i] * lv); };
 
   /* ---------- the gear list ---------- */
@@ -93,7 +93,7 @@
     wind: { n: 'Windrunner', jobs: LT, bonus: { 2: { acc: 4 }, 3: { agi: 3, atk: 3 }, 5: { haste: 5, acc: 8 } } }
   };
   ED.starterGear = { WAR: ['bronze_sword', 'leather_vest', 'leather_gloves', 'cloth_pants', 'leather_boots'], THF: ['bone_dagger', 'leather_vest', 'leather_gloves', 'cloth_pants', 'leather_boots'], WHM: ['ash_staff', 'cotton_robe', 'leather_boots'], BLM: ['ash_staff', 'cotton_robe', 'leather_boots'] };
-  ED.startWeapon = { WAR: 'bronze_sword', THF: 'bone_dagger', WHM: 'ash_staff', BLM: 'ash_staff' };
+  ED.startWeapon = { WAR: 'bronze_sword', THF: 'bone_dagger', WHM: 'ash_staff', BLM: 'ash_staff', PLD: 'bronze_sword', RNG: 'hunting_knife', BRL: 'wrapped_fists', MIN: 'road_lute' };
   /* shops, drops and rewards (spread across the world) */
   ED.shops.forge.items = { bronze_sword: 120, bone_dagger: 90, short_bow: 200, leather_vest: 100, leather_cap: 80, leather_gloves: 70, cloth_pants: 50, leather_pants: 90, leather_boots: 60, bronze_shield: 150, oak_mace: 300, iron_sword: 400, hunter_dagger: 350, iron_shield: 450, chain_vest: 500, iron_helm: 300, chain_greaves: 350, iron_boots: 250, wind_cap: 280, night_jerkin: 800, iron_plate: 900, steel_sword: 1100, plate_mail: 1400, bronze_charm: 150, silver_charm: 500, gold_charm: 1200, hare_amulet: 160, copper_ring: 100, warden_torque: 600, shade_dagger: 900 };
   var M = ED.shops.magic.items; M.ash_staff = 80; M.cotton_robe = 70; M.ember_orb = 200; M.oak_staff = 300; M.sage_hat = 350; M.dawn_orb = 500; M.sage_pendant = 600; M.scholar_ring = 700; M.sage_staff = 900;

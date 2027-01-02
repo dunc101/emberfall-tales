@@ -108,7 +108,8 @@
   function logSize(d) { ui.log = Math.max(0, Math.min(LOGH.length - 1, ui.log + d)); $('log').style.height = LOGH[ui.log] + 'px'; $('log').scrollTop = $('log').scrollHeight; saveUI(); }
   $('logsm').onclick = function () { logSize(-1); }; $('logbg').onclick = function () { logSize(1); }; logSize(0);
   function menuOpen() { return $('w-menu').style.display !== 'none'; }
-  function toggleMenu(show) { $('w-menu').style.display = (show === undefined ? !menuOpen() : show) ? 'block' : 'none'; }
+  function refreshJobs() { var o = Object.keys(ED.jobs).filter(function (j) { return g.jobOpen(j); }).map(function (j) { return '<option value="' + j + '">' + ED.jobs[j].n + '</option>'; }).join(''); if ($('mainsel').innerHTML !== o) { $('mainsel').innerHTML = o; $('subsel').innerHTML = o; $('mainsel').value = g.sv.main; $('subsel').value = g.sv.sub; } }
+  function toggleMenu(show) { refreshJobs(); $('w-menu').style.display = (show === undefined ? !menuOpen() : show) ? 'block' : 'none'; }
   $('menubtn').onclick = function () { toggleMenu(); }; $('menuclose').onclick = function () { toggleMenu(false); };
   window.addEventListener('resize', function () { layout(); clampWins(); });
 
@@ -333,7 +334,7 @@
   var clkSig = ''; function wk0() { return g.weather && g.weather.kind || ''; }
   function clockHud() { var sig = '' + '|' + (g.p.mounted ? 1 : 0) + '|' + (g.warping ? 1 : 0); var ph = ED.phase(g.sv.clock); sig = ED.clockText(g.sv.clock) + ph + wk0() + (g.p.mounted ? 'm' : '') + (g.warping ? 'w' : ''); if (sig === clkSig) return; clkSig = sig; $('clockhud').textContent = ED.clockText(g.sv.clock) + ' ' + ph + (wk0() && wk0() !== 'clear' && wk0() !== 'none' ? ', ' + wk0() : '') + (g.p.mounted ? ' | riding' : '') + (g.warping ? ' | warping...' : ''); }
   /* ---------- panels ---------- */
-  var jobOpts = Object.keys(ED.jobs).map(function (j) { return '<option value="' + j + '">' + ED.jobs[j].n + '</option>'; }).join('');
+  var jobOpts = Object.keys(ED.jobs).filter(function (j) { return g.jobOpen(j); }).map(function (j) { return '<option value="' + j + '">' + ED.jobs[j].n + '</option>'; }).join('');
   $('mainsel').innerHTML = jobOpts; $('subsel').innerHTML = jobOpts;
   $('mainsel').value = g.sv.main; $('subsel').value = g.sv.sub;
   $('jobbtn').onclick = function () { g.changeJob($('mainsel').value, $('subsel').value); $('mainsel').value = g.sv.main; $('subsel').value = g.sv.sub; sig = ''; skSig = ''; invSig = ''; };
