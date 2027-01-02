@@ -29,6 +29,8 @@
   <button class="win" id="worldbtn" title="World map (O)">World (O)</button>
   <div class="win" id="w-map" style="display:none"><div class="wt">Map <span id="mapzone"></span> <span class="wb"><button id="mapclose" title="Close">x</button></span></div><canvas id="mapcv" width="620" height="420"></canvas><div class="sub">White dot: you. Green: townsfolk. Red: monsters. Gold: zone exits. Blue: shops. Sparkle: gathering spots. Press M to close.</div></div>
   <div class="win" id="clockhud" title="Time and weather. R: ride. L: Hearth Recall"></div>
+  <div class="win" id="w-craft" style="display:none"><div class="wt">Forge: Craft <span class="wb"><button id="craftclose" title="Close">x</button></span></div><div id="craftbody"></div></div>
+  <div class="win" id="w-best" style="display:none"><div class="wt">Bestiary <span id="besthint"></span> <span class="wb"><button id="bestclose" title="Close">x</button></span></div><div id="bestbody"></div></div>
   <div class="win" id="w-shrine" style="display:none"><div class="wt"><span id="shrinename">Ember Shrine</span> <span class="wb"><button id="shrineclose" title="Close">x</button></span></div><div id="shrinebody"></div></div>
   <div class="win" id="tracker" style="display:none"></div>
   <div class="win" id="w-world" style="display:none"><div class="wt">World of Emberfall <span id="worldhint"></span> <span class="wb"><button id="worldclose" title="Close">x</button></span></div><div class="wwrap"><canvas id="worldcv" width="1000" height="600"></canvas><div id="worldinfo"></div></div></div>
@@ -50,7 +52,7 @@
       <div class="srow"><label>Master</label><input type="range" id="vol" min="0" max="100"></div>
       <div class="srow"><label>Music</label><input type="range" id="musvol" min="0" max="100"></div>
       <div class="srow"><label>Effects</label><input type="range" id="fxvol" min="0" max="100"></div></div>
-    <div class="mrow"><button id="tabbtn">Next target (Tab)</button> <button id="tonbtn">Tonic (H)</button> <button id="resetbtn" title="Save and go back to the title screen">Save and quit to title</button></div>
+    <div class="mrow"><button id="tabbtn">Next target (Tab)</button> <button id="tonbtn">Tonic (H)</button> <button id="bestbtn" title="Bestiary (B)">Bestiary (B)</button> <button id="tierbtn" style="display:none" title="New Game+">Begin Hearth Tier</button> <button id="resetbtn" title="Save and go back to the title screen">Save and quit to title</button></div>
     <div class="sub">Drag any window by its title bar. Positions are saved.</div>
   </div>
 </div>
@@ -67,8 +69,14 @@
 <script src="gear.js?v=5.0"></script>
 <script src="guide.js?v=5.0"></script>
 <script src="world5.js?v=5.0"></script>
+<script src="races.js?v=5.0"></script>
 <script src="combat5.js?v=5.0"></script>
+<script src="gear5.js?v=5.0"></script>
 <script src="slots.js?v=5.0"></script>
+<script src="quests5.js?v=5.0"></script>
+<script src="story5.js?v=5.0"></script>
+<script src="side5.js?v=5.0"></script>
+<script src="crafting5.js?v=5.0"></script>
 <script src="assets/manifest.js?v=5.0"></script>
 <script src="sprites.js?v=5.0"></script>
 <script src="render2d.js?v=5.0"></script>

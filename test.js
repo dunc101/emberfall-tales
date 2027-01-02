@@ -218,7 +218,7 @@ var P4 = ['tank', 'healer', 'mage', 'ranger'], solo = 0, wins3 = {};
 (function () {
   var assert = require('assert'), C7 = require('./core.js'), E = C7.ED, Q = E.quests, g = new C7.Game(null); g.log = function () { }; g.persist = function () { };
   var story = Object.keys(Q).filter(function (k) { return Q[k].kind === 'Story'; }), chs = {}; story.forEach(function (k) { chs[Q[k].ch] = 1; assert(Q[k].offer.length && Q[k].steps.length && Q[k].rw, k + ' is complete'); });
-  assert(story.length >= 8 && story.length <= 12 && Object.keys(chs).length >= 3 && story.filter(function (k) { return Q[k].chT; }).length >= 3, 'a main story of 8-12 quests in 3-4 chapters with title cards');
+  assert(story.length === 38 && Object.keys(chs).length === 8 && story.filter(function (k) { return Q[k].chT; }).length === 8, 'a main story of 38 quests in 8 chapters with title cards');
   g.qStart('M1'); assert.strictEqual(g.sv.track, 'M1', 'a started main quest is tracked'); assert(g.chapterCard && g.chapterCard.n === 1, 'chapter 1 shows its title card');
   var wp = g.waypoint(); assert(wp && wp.final && wp.zone === 'town' && /Brenn/.test(wp.label) && wp.dist > 0, 'tracking sets a waypoint on the NPC');
   var npcPos = E.npcHome('brenn'); assert(Math.abs(wp.x - npcPos.x) < 80, 'the waypoint is at the NPC');

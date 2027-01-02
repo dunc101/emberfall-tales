@@ -27,7 +27,7 @@
     else if (k === 'f9') { e.preventDefault(); g.targetNearest('mon'); }
     else if (k === 'enter') { e.preventDefault(); talkTarget(); }
     else if (k === 'f') g.engage();
-    else if (k === 'escape') { if (mapOpen()) toggleMap(false); else if (shrineOpen()) toggleShrine(false); else if (questOpen()) toggleQuest(false); else if (worldOpen()) toggleWorld(false); else if (equipOpen()) toggleEquip(false); else if (invOpen()) toggleInv(false); else if (menuOpen()) toggleMenu(false); else { g.p.engaged = false; g.p.dest = null; g.p.tgt = null; } }
+    else if (k === 'escape') { if (mapOpen()) toggleMap(false); else if (craftOpen()) toggleCraft(false); else if (bestOpen()) toggleBest(false); else if (shrineOpen()) toggleShrine(false); else if (questOpen()) toggleQuest(false); else if (worldOpen()) toggleWorld(false); else if (equipOpen()) toggleEquip(false); else if (invOpen()) toggleInv(false); else if (menuOpen()) toggleMenu(false); else { g.p.engaged = false; g.p.dest = null; g.p.tgt = null; } }
     else if (k === 'c') toggleMenu();
     else if (k === 'i') toggleInv();
     else if (k === 'q') toggleEquip();
@@ -37,6 +37,7 @@
     else if (k === 'm') toggleMap();
     else if (k === 'e') { if (g.shrineNear() && !g.gatherNear()) toggleShrine(true); else if (!gatherNow()) talkTarget(); }
     else if (k === 'r') g.toggleMount();
+    else if (k === 'b') toggleBest();
     else if (k === 'l') g.recall();
     else if (k === 'h') g.useTonic();
     else if (k === 'n') { Snd.start(); $('mutebtn').textContent = Snd.toggleMute() ? 'Unmute (N)' : 'Mute (N)'; }
@@ -176,6 +177,7 @@
   function doChoice(ch) {
     if (ch.run) { var nx = ch.run(); if (nx) { talk.conv = nx; talk.page = 0; renderTalk(); } else closeTalk(); return; }
     if (ch.act === 'shop') { var id = ch.arg; closeTalk(); openShop(id); }
+    else if (ch.act === 'craft') { closeTalk(); toggleCraft(true); }
     else if (ch.act === 'rest') { var ok = g.rest(); talk.conv = { name: talk.conv.name, pages: [ok ? 'Sleep well. You wake up rested, and your game is saved.' : 'Sorry, a bed costs Embers and you are short.'], choices: [] }; talk.page = 0; renderTalk(); }
     else if (ch.act === 'chat') { var keep = talk.conv.choices; talk.conv = { name: talk.conv.name, pages: [g.chat(talk.n.npc)], choices: keep }; talk.page = 0; renderTalk(); }
     else closeTalk();
@@ -318,6 +320,26 @@
   }
   $('worldcv').addEventListener('click', function (e) { var r = this.getBoundingClientRect(), x = (e.clientX - r.left) * 1000 / r.width, y = (e.clientY - r.top) * 600 / r.height; Object.keys(ED.world).forEach(function (z) { var w = ED.world[z]; if (x >= w.x && x <= w.x + w.w && y >= w.y && y <= w.y + w.h) { worldSel = z; drawWorld(); worldInfo(); Snd.play('click'); } }); });
   $('worldclose').onclick = function () { toggleWorld(false); }; $('worldbtn').onclick = function () { toggleWorld(); };
+  /* ---------- the forge (Craft), the Bestiary (B), the Hearth Tree and the Hearth Tier ---------- */
+  function craftOpen() { return $('w-craft').style.display !== 'none'; }
+  function toggleCraft(show) { var on = show === undefined ? !craftOpen() : show; $('w-craft').style.display = on ? 'block' : 'none'; if (on) renderCraft(); }
+  function renderCraft() {
+    var list = g.recipeList(), o = '<div class="sub">Materials drop from monsters of the right level. The smith charges a small fee. You have ' + g.sv.embers + ' Embers.</div>';
+    o += list.map(function (x) { var r = x.r, it = ED.items[r.out]; return '<div class="cr' + (x.ok ? '' : ' no') + '"><span><b>' + it.n + (r.n > 1 ? ' x' + r.n : '') + '</b> <span class="need">Lv ' + r.lv + ' | ' + Object.keys(r.need).map(function (m) { var h = g.count(m); return '<span class="' + (h >= r.need[m] ? 'have' : 'lack') + '">' + ED.items[m].n + ' ' + h + '/' + r.need[m] + '</span>'; }).join(', ') + ' | ' + r.fee + ' Embers</span></span><button data-r="' + x.id + '"' + (x.ok ? '' : ' disabled') + '>Craft</button></div>'; }).join('') || '<div class="sub">Nothing to craft yet.</div>';
+    $('craftbody').innerHTML = o;
+  }
+  $('craftbody').addEventListener('click', function (e) { var b = e.target.closest('button[data-r]'); if (b && g.craft(b.getAttribute('data-r'))) { Snd.play('learn'); renderCraft(); } });
+  $('craftclose').onclick = function () { toggleCraft(false); };
+  function bestOpen() { return $('w-best').style.display !== 'none'; }
+  function toggleBest(show) { var on = show === undefined ? !bestOpen() : show; $('w-best').style.display = on ? 'block' : 'none'; if (on) renderBest(); }
+  function renderBest() {
+    var b = g.sv.bestiary || {}, ks = Object.keys(ED.mons).filter(function (k) { return ED.mons[k].lv && k !== 'summon'; }).sort(function (a, c) { return ED.mons[a].lv[0] - ED.mons[c].lv[0]; }), seen = ks.filter(function (k) { return b[k]; }).length;
+    $('besthint').textContent = seen + '/' + ks.length + ' met. Kills of 10, 30 and 100 pay Embers.';
+    $('bestbody').innerHTML = ks.map(function (k) { var m = ED.mons[k], n = b[k] || 0; return '<div class="br' + (n ? '' : ' zero') + '"><span>' + (n ? m.n : '???') + (m.nm ? ' (notorious)' : '') + (m.boss ? ' (boss)' : '') + '</span><span>Lv ' + m.lv[0] + (m.lv[1] !== m.lv[0] ? '-' + m.lv[1] : '') + ' | ' + n + ' defeated</span></div>'; }).join('');
+  }
+  $('bestclose').onclick = function () { toggleBest(false); }; $('bestbtn').onclick = function () { toggleBest(); };
+  $('tierbtn').onclick = function () { if (confirm('Begin Hearth Tier ' + ((g.sv.tier || 0) + 1) + '? Quests reset and monsters grow stronger. Levels, gear and skills stay.')) g.beginTier(); };
+  function tierHud() { var on = g.tierOn() && g.inCamp(); $('tierbtn').style.display = on ? 'inline-block' : 'none'; if (on) $('tierbtn').textContent = 'Begin Hearth Tier ' + ((g.sv.tier || 0) + 1); }
   /* ---------- Ember Shrine window (E near a shrine), clock readout, ride and recall keys ---------- */
   function shrineOpen() { return $('w-shrine').style.display !== 'none'; }
   function toggleShrine(show) { var on = show === undefined ? !shrineOpen() : show; $('w-shrine').style.display = on ? 'block' : 'none'; if (on) renderShrine(); }
@@ -615,7 +637,7 @@
     if (at) for (var j = 0; j < 100 && atState < 2 && !g.p.dead; j++) sim(0.1, false);
     lastDt = dt; musicTick(dt); sim(dt, true);
     if (shot === 'tip' && frozen) { var hb = document.querySelectorAll('.hb')[2], rc = hb ? hb.getBoundingClientRect() : { left: 600, top: 840 }; showTip('x', function () { return skillTip('abil', 'provoke'); }, { clientX: rc.left + 40, clientY: rc.top + 10 }); }
-    if (g.p.engaged !== prevEng) { prevEng = g.p.engaged; banners.push({ e: g.p, txt: prevEng ? 'Engaged' : 'Disengaged', col: prevEng ? '#ff8a50' : '#aab8d8', t: g.t, h: 3.1, life: 1.4 }); } hud(); clockHud(); autosave(dt); savedIcon(); updatePanels(); renderLog(); if (shrineOpen() && !g.shrineNear()) toggleShrine(false);
+    if (g.p.engaged !== prevEng) { prevEng = g.p.engaged; banners.push({ e: g.p, txt: prevEng ? 'Engaged' : 'Disengaged', col: prevEng ? '#ff8a50' : '#aab8d8', t: g.t, h: 3.1, life: 1.4 }); } hud(); clockHud(); tierHud(); autosave(dt); savedIcon(); updatePanels(); renderLog(); if (shrineOpen() && !g.shrineNear()) toggleShrine(false);
     requestAnimationFrame(frame);
   }  /* ?autotest : scripted melee fight used by the headless check */
   function autotest() {
@@ -715,7 +737,7 @@
   var demoMon = null;
   /* the recorder calls this once per frame; it also keeps the UI in sync */
   window.__demoReady = function () { return !!R3.ready; };
-  window.__demoStep = function (ms) { var dt = ms / 1000; demoT += dt; demoScript(); lastDt = dt; var dlg = inDialog(); sim(dt, true); hud(); clockHud(); autosave(dt); savedIcon(); updatePanels(); renderLog(); if (shrineOpen() && !g.shrineNear()) toggleShrine(false); if (pendingTalk) pendingTalk = null; return +demoT.toFixed(2); };
+  window.__demoStep = function (ms) { var dt = ms / 1000; demoT += dt; demoScript(); lastDt = dt; var dlg = inDialog(); sim(dt, true); hud(); clockHud(); tierHud(); autosave(dt); savedIcon(); updatePanels(); renderLog(); if (shrineOpen() && !g.shrineNear()) toggleShrine(false); if (pendingTalk) pendingTalk = null; return +demoT.toFixed(2); };
   window.__demoInfo = function () { return { t: demoT, zone: g.zoneId, lv: g.main().lv, embers: g.sv.embers, mons: g.mons.filter(function (m) { return !m.dead; }).length }; };
   requestAnimationFrame(function (n) { last = n; requestAnimationFrame(frame); });
 })();
